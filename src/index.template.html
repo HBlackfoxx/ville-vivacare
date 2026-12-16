@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VivaCare Europe : la ville des problèmes</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1030; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; outline: none; }
+  #vig { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(6,8,30,.62) 100%); }
+  #veil { position: fixed; inset: 0; background: #0b1030; display: grid; place-items: center; transition: opacity 1.6s ease; pointer-events: none; z-index: 5; }
+  #veil h1 { font-size: clamp(26px, 4vw, 54px); font-weight: 700; letter-spacing: .01em; margin: 0; text-align: center; }
+  #veil h1 small { display: block; font-size: .42em; font-weight: 400; opacity: .75; margin-top: .5em; }
+  body.ready #veil { opacity: 0; }
+  #brand { position: fixed; top: 18px; left: 22px; font-size: 15px; font-weight: 600; letter-spacing: .02em; opacity: .9; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+  #brand span { font-weight: 400; opacity: .7; }
+  #top { position: fixed; top: 14px; right: 18px; display: flex; gap: 8px; align-items: center; }
+  #legend { display: flex; gap: 14px; font-size: 12.5px; margin-right: 8px; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  #legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; }
+  button { font: inherit; color: #fff; background: rgba(14,18,44,.55); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background .2s, border-color .2s; }
+  button:hover { background: rgba(40,48,96,.75); }
+  button.on { background: rgba(255,255,255,.92); color: #141a3a; border-color: transparent; }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+  #chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; padding: 0 12px; pointer-events: auto; }
+  #chips i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; }
+  #count { font-size: 12px; opacity: .7; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  #card { max-width: min(640px, 88vw); background: rgba(12,16,40,.82); border: 1px solid rgba(255,255,255,.16); border-radius: 16px; padding: 14px 20px 16px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); opacity: 0; transform: translateY(12px); transition: opacity .35s, transform .35s; pointer-events: none; }
+  #card.show { opacity: 1; transform: none; }
+  #card p { margin: 10px 0 0; font-size: clamp(17px, 1.7vw, 23px); line-height: 1.35; font-weight: 500; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; color: #141a3a; border-radius: 999px; padding: 3px 10px; }
+  .type { display: inline-block; font-size: 12px; border-radius: 999px; padding: 2px 10px; margin-left: 8px; border: 1px solid currentColor; }
+  .tA { color: #ff8a70; } .tP { color: #ffd166; } .tN { color: #b4c2cc; }
+  .src { font-size: 12px; opacity: .65; margin-left: 10px; }
+  #tip { position: fixed; max-width: 300px; background: rgba(12,16,40,.9); border: 1px solid rgba(255,255,255,.16); border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.35; pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 4; }
+  #tip b { display: block; font-size: 12px; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Ville en trois dimensions représentant les problèmes de VivaCare Europe"></canvas>
+<div id="vig"></div>
+<div id="veil"><h1>VivaCare Europe<small>Une ville, trois quartiers qui ne se parlent pas</small></h1></div>
+<div id="brand">VivaCare Europe <span>· la ville des problèmes</span></div>
+<div id="top">
+  <div id="legend"><span><i style="background:#ff5a3c"></i>Avéré</span><span><i style="background:#ffc233"></i>Potentiel</span><span><i style="background:#8fa3ad"></i>Non retenu</span></div>
+  <button id="tour" type="button">Visite</button>
+  <button id="names" class="on" type="button">Noms</button>
+  <button id="home" type="button">Vue d’ensemble</button>
+</div>
+<div id="bar">
+  <div id="card" aria-live="polite"></div>
+  <div id="chips"></div>
+  <div id="count"></div>
+</div>
+<div id="tip"></div>
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>
