@@ -15,7 +15,7 @@ const THEMES = {
   finance: { nom: 'Finance', c: '#b388ff' },
   flux: { nom: 'Flux', c: '#5ee6a8' },
   sav: { nom: 'SAV', c: '#f78fb3' },
-  stock: { nom: 'Stock', c: '#f5cd47' },
+  stock: { nom: 'Stock', c: '#b8e04a' },
   appro: { nom: 'Approvisionnement', c: '#74b9ff' },
 };
 const P = (theme, type, src, a, t) => ({ theme, type, src, a, t });
@@ -401,30 +401,36 @@ const MAIRIES = [[-26, -14, 10, 8], [21, -15, 9, 7.5], [-9, 21, 9, 6]];
   const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.18, 5.5, 0.18), glow(0xfff3a0, 4)); bolt.position.set(0, 5.4, 0); bolt.rotation.z = 0.25; st.add(bolt); tickers.push(t => { bolt.visible = (Math.sin(t * 2.1) > 0.93) || (Math.sin(t * 3.7 + 1) > 0.97); st.position.x = 60 + Math.sin(t * 0.2) * 2; }); scene.add(st); siteName('Coûts de transport instables', 60, 14.5, -6); }
 
 // ───────────────────────── Faisceaux : un par problème ─────────────────────────
-const TYPE_COL = { 'Avéré': 0xff5a3c, 'Potentiel': 0xffc233, 'Non retenu': 0x8fa3ad };
+// La couleur dit le thème ; la forme dit le statut : losange plein = avéré, anneau = potentiel, croix = non retenu.
 const beacons = [], used = {};
 PROBLEMS.forEach((p, i) => {
   const a = ANCHORS[p.a], n = used[p.a] = (used[p.a] || 0) + 1, ang = n * 2.4, r = n === 1 ? 0 : 2.3;
-  const x = a[0] + Math.cos(ang) * r, z = a[1] + Math.sin(ang) * r, col = TYPE_COL[p.type], g = new THREE.Group(); g.position.set(x, 0, z);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.16, 11, 8, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.6), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.position.y = 6; g.add(beam);
-  const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.62), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(2.6), fog: false })); orb.position.y = 12; g.add(orb);
-  const dotc = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(THEMES[p.theme].c).multiplyScalar(2.2), fog: false })); dotc.position.y = 13.2; g.add(dotc);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(2), transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; g.add(ring);
+  const x = a[0] + Math.cos(ang) * r, z = a[1] + Math.sin(ang) * r, col = THEMES[p.theme].c, g = new THREE.Group(); g.position.set(x, 0, z);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.16, 11, 8, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.3), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.position.y = 6; g.add(beam);
+  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.7), fog: false }); let orb;
+  if (p.type === 'Avéré') orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.7), mat);
+  else if (p.type === 'Potentiel') orb = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.14, 8, 28), mat);
+  else { orb = new THREE.Group(); [1, -1].forEach(k => { const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.26, 0.26), mat); bar.rotation.z = k * Math.PI / 4; orb.add(bar); }); }
+  orb.position.y = 12; g.add(orb);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.5), transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; g.add(ring);
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 15, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.y = 7.5; hit.userData.problem = i; g.add(hit); pickables.push(hit);
-  scene.add(g); beacons.push({ g, beam, orb, ring, dot: dotc, p, i, pos: new THREE.Vector3(x, 0, z) });
+  scene.add(g); beacons.push({ g, beam, orb, ring, flat: p.type !== 'Avéré', p, i, pos: new THREE.Vector3(x, 0, z) });
 });
-tickers.push(t => beacons.forEach((b, k) => { b.orb.rotation.y = t * 1.4 + k; b.orb.position.y = 12 + Math.sin(t * 2 + k) * 0.35; const s = 1 + ((t * 0.7 + k * 0.37) % 1) * 2.2; b.ring.scale.setScalar(s); b.ring.material.opacity = 0.8 * (1 - ((t * 0.7 + k * 0.37) % 1)); }));
+tickers.push(t => beacons.forEach((b, k) => { if (b.flat) b.orb.quaternion.copy(camera.quaternion); else b.orb.rotation.y = t * 1.4 + k; b.orb.position.y = 12 + Math.sin(t * 2 + k) * 0.35; const s = 1 + ((t * 0.7 + k * 0.37) % 1) * 2.2; b.ring.scale.setScalar(s); b.ring.material.opacity = 0.8 * (1 - ((t * 0.7 + k * 0.37) % 1)); }));
 
 // ───────────────────────── Rendu ─────────────────────────
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.72, 0.55, 0.92); composer.addPass(bloom); composer.addPass(new OutputPass());
-function resize() { const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+// Décalage de la vue : la ville est centrée dans la zone libre, entre la barre du haut et les commandes du bas
+let offCur = 0, offTarget = 0;
+function resize() { const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; if (offCur) camera.setViewOffset(w, h, 0, offCur, w, h); else camera.updateProjectionMatrix(); }
 window.addEventListener('resize', resize); resize();
 
 // ───────────────────────── Interface ─────────────────────────
 const $ = id => document.getElementById(id), tip = $('tip'), card = $('card'), chips = $('chips');
-let filter = null, selected = null, fly = null, mode = 'prob', flowSel = null, flowCat = null, probOn = false, linked = new Set();
+const REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)').matches, TOUR_MS = 6500;
+let filter = null, selected = null, fly = null, mode = 'prob', flowSel = null, flowCat = null, probOn = false, linked = new Set(), seq = null, tour = null;
 FLOWS.sort((a, b) => +a.id.slice(1) - +b.id.slice(1));
 // Lien flux ↔ problèmes : uniquement par source commune (même note du DAF ou même annexe)
 const refs = s => s.toLowerCase().match(/r\d+|annexe \d+/g) || [];
@@ -433,57 +439,101 @@ const plur = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
 const liens = n => n ? ' · ' + plur(n, 'problème') + (n > 1 ? ' liés' : ' lié') : '';
 const hex = c => '#' + new THREE.Color(c).getHexString();
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const press = (el, v) => { el.classList.toggle('on', v); el.setAttribute('aria-pressed', v ? 'true' : 'false'); };
+const GLYPH = { 'Avéré': '◆', 'Potentiel': '○', 'Non retenu': '✕' };
+// Sources en clair : « R13 » devient « Réunion DAF R13 »
+function srcHtml(src, lead = '', tail = '') {
+  const parts = [], r = src.match(/R\d+/g) || [];
+  if (r.length) parts.push('Réunion DAF ' + r.join(', '));
+  (src.match(/annexe \d+/gi) || []).forEach(a => parts.push(a.charAt(0).toUpperCase() + a.slice(1).toLowerCase()));
+  if (/cas/i.test(src)) parts.push('Énoncé du cas');
+  return `<span class="src" title="R01 à R30 : réponses du DAF dans le compte rendu de la réunion. Annexe : annexe du cas.">${lead}${esc(parts.join(' · '))}${tail}</span>`;
+}
 function applyFilter() {
   let shown = 0;
   beacons.forEach(b => {
     const on = mode === 'prob' ? probOn && (!filter || b.p.theme === filter) : linked.has(b.i), sel = selected === b.i, dim = selected !== null && !sel;
     b.g.visible = on; if (on) shown++;
     b.g.scale.setScalar(selected === null && (filter || mode === 'flux') ? 1.7 : 1);
-    b.beam.material.opacity = sel ? 0.9 : dim ? 0.08 : 0.4; b.orb.visible = !dim; b.ring.visible = !dim; b.dot.scale.setScalar(dim ? 0.6 : 1); b.orb.scale.setScalar(sel ? 1.9 : 1);
+    b.beam.material.opacity = sel ? 0.9 : dim ? 0.08 : 0.4; b.orb.visible = !dim; b.ring.visible = !dim; b.orb.scale.setScalar(sel ? 1.9 : 1);
   });
   document.body.classList.toggle('beams', shown > 0);
   countryLabels.forEach(l => { l.material.opacity = selected === null ? 1 : 0; });
-  [...chips.children].forEach(c => { const k = c.dataset.k || null, t = c.dataset.t; c.classList.toggle('on', t === 'cat' ? k === flowCat : t === 'flow' ? k === flowSel : t === 'theme' && probOn && k === filter); });
+  [...chips.children].forEach(c => { const k = c.dataset.k || null, t = c.dataset.t; press(c, t === 'cat' ? k === flowCat : t === 'theme' && probOn && k === filter); });
   const nCat = flowCat ? FLOWS.filter(f => f.cats.includes(flowCat)).length : 0;
   $('count').textContent = mode === 'flux' ? (flowSel ? '1 flux sur ' + FLOWS.length : flowCat ? nCat + ' flux sur ' + FLOWS.length : FLOWS.length + ' flux · choisissez une catégorie') : probOn ? plur(shown, 'problème') : beacons.length + ' problèmes · choisissez un thème';
 }
 function applyFlow() { linked = new Set((mode !== 'flux' ? [] : flowSel ? FLOWS.filter(f => f.id === flowSel) : flowCat ? FLOWS.filter(f => f.cats.includes(flowCat)) : []).flatMap(f => f.probs)); FLOWS.forEach(f => { const inCat = !flowCat || f.cats.includes(flowCat), on = flowSel ? flowSel === f.id : inCat, hi = flowSel ? flowSel === f.id : !!flowCat && inCat; f.lines.forEach(l => { l.material.opacity = hi ? 1 : on ? (mode === 'flux' ? Math.min(1, l.userData.op * 2.4) : l.userData.op) : 0.03; l.material.color.set(f.c); }); f.movers.forEach(m => { m.visible = on; }); f.pulses.forEach(p => { p.visible = hi; }); }); }
-function frameFlows(list) { const b = new THREE.Box3(); list.forEach(f => { f.curves.forEach(c => c.getPoints(24).forEach(p => b.expandByPoint(p))); f.probs.forEach(i => b.expandByPoint(beacons[i].pos)); }); const ctr = b.getCenter(new THREE.Vector3()).setY(0), sz = b.getSize(new THREE.Vector3()), r = Math.max(sz.x, sz.z * 1.5, 20), k = Math.max(1, 1.8 / camera.aspect); const tg = ctr.clone(); tg.z += r * 0.22 + 4; flyTo(new THREE.Vector3(tg.x - r * 0.08 * k, (r * 0.78 + 16) * k, tg.z + (r * 0.95 + 16) * k), tg); }
-function setCat(k) { flowCat = k; flowSel = null; select(null); applyFlow(); buildChips(); if (!k) return flyTo(HOME.pos, HOME.target); const list = FLOWS.filter(f => f.cats.includes(k)), ct = CATS[k]; card.innerHTML = `<span class="tag" style="background:${hex(ct.c)}">${ct.nom}</span><span class="src">${list.length} flux${liens(linked.size)}</span><p>${esc(ct.txt.charAt(0).toUpperCase() + ct.txt.slice(1))}</p>`; card.classList.add('show'); frameFlows(list); }
+function frameFlows(list) { const b = new THREE.Box3(); list.forEach(f => { f.curves.forEach(c => c.getPoints(24).forEach(p => b.expandByPoint(p))); f.probs.forEach(i => b.expandByPoint(beacons[i].pos)); }); const ctr = b.getCenter(new THREE.Vector3()).setY(0), sz = b.getSize(new THREE.Vector3()), r = Math.max(sz.x, sz.z * 1.5, 20), k = Math.max(0.95, 1.7 / camera.aspect); const tg = ctr.clone(); flyTo(new THREE.Vector3(tg.x - r * 0.07 * k, (r * 0.6 + 16) * k, tg.z + (r * 0.8 + 16) * k), tg); }
+
+// Fiche : fermeture, précédent / suivant dans le thème ou la catégorie en cours
+const curId = () => selected !== null ? selected : flowSel;
+function mkSeq() { return selected !== null ? { t: 'prob', list: beacons.filter(b => b.g.visible).map(b => b.i) } : flowSel ? { t: 'flow', list: FLOWS.filter(f => f.cats.includes(flowCat)).map(f => f.id) } : null; }
+function ensureSeq() { if (!seq || (seq.t === 'prob') !== (selected !== null) || !seq.list.includes(curId())) seq = mkSeq(); return seq; }
+function step(d) { const q = ensureSeq(); if (!q) return; const n = q.list.length, i = (q.list.indexOf(curId()) + d + n) % n; q.t === 'prob' ? select(q.list[i]) : selectFlow(q.list[i]); }
+function showCard(html, nav) {
+  const q = nav ? ensureSeq() : null, i = q ? q.list.indexOf(curId()) : -1, n = i < 0 ? 0 : q.list.length;
+  card.innerHTML = `<div class="nav">${n > 1 ? `<button type="button" data-a="prev" aria-label="Précédent" title="Précédent (←)">‹</button><span class="pos">${i + 1} / ${n}</span><button type="button" data-a="next" aria-label="Suivant" title="Suivant (→)">›</button>` : ''}<button type="button" data-a="close" aria-label="Fermer" title="Fermer">×</button></div>${html}${tour ? '<i class="prog"></i>' : ''}`;
+  card.classList.add('show');
+}
+function closeCard() { hideTip(); if (selected !== null) { if (mode === 'flux') flowSel ? selectFlow(flowSel) : setCat(flowCat); else { select(null); flyTo(HOME.pos, HOME.target); } } else if (flowSel) setCat(flowCat); else if (flowCat) setCat(null); }
+card.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a; if (a === 'close') { stopTour(); closeCard(); } else if (a) { step(a === 'next' ? 1 : -1); if (tour) armTour(); const again = card.querySelector(`[data-a="${a}"]`); if (again) again.focus(); } else if (b.dataset.flow) { stopTour(); seq = null; selectFlow(b.dataset.flow); } });
+
+function setCat(k) { flowCat = k; flowSel = null; select(null); applyFlow(); buildChips(); if (!k) return flyTo(HOME.pos, HOME.target); const list = FLOWS.filter(f => f.cats.includes(k)), ct = CATS[k]; showCard(`<span class="tag" style="background:${hex(ct.c)}">${ct.nom}</span><span class="src">${list.length} flux${liens(linked.size)}</span><div class="flows">${list.map(f => `<button type="button" class="sub" data-flow="${f.id}"><i style="background:${hex(f.c)}"></i>${esc(f.nom)}</button>`).join('')}</div>`, false); frameFlows(list); }
 function setTheme(k) { probOn = true; filter = k; select(null); applyFilter(); flyTo(HOME.pos, HOME.target); }
-function selectFlow(id) { if (!id) return setCat(flowCat); const f = FLOWS.find(x => x.id === id); if (!flowCat || !f.cats.includes(flowCat)) flowCat = f.cats[0]; flowSel = id; select(null); applyFlow(); buildChips(); card.innerHTML = `<span class="tag" style="background:${hex(f.c)}">${f.cats.map(k => CATS[k].nom).join(' et ')}</span><span class="src">${f.id} · ${esc(f.src)}${liens(f.probs.length)}</span><p>${esc(f.de)} → ${esc(f.vers)} : ${esc(f.quoi.charAt(0).toLowerCase() + f.quoi.slice(1))}</p>`; card.classList.add('show'); frameFlows([f]); }
-function setMode(m) { stopTour(); mode = m; probOn = false; filter = null; flowSel = null; flowCat = null; select(null); applyFlow(); buildChips(); flyTo(HOME.pos, HOME.target); }
-function buildChips() { chips.innerHTML = ''; if (mode === 'flux') { chip(null, 'Tous', null, setCat, 'cat'); Object.entries(CATS).forEach(([k, v]) => chip(k, v.nom, hex(v.c), setCat, 'cat')); if (flowCat) { const br = document.createElement('span'); br.className = 'br'; chips.appendChild(br); FLOWS.filter(f => f.cats.includes(flowCat)).forEach(f => chip(f.id, f.nom, hex(f.c), selectFlow, 'flow')); } } else { chip(null, 'Tous', null, setTheme, 'theme'); Object.entries(THEMES).forEach(([k, v]) => chip(k, v.nom, v.c, setTheme, 'theme')); } $('mProb').classList.toggle('on', mode === 'prob'); $('mFlux').classList.toggle('on', mode === 'flux'); applyFilter(); }
-function chip(k, nom, c, fn, t) { const b = document.createElement('button'); b.dataset.k = k || ''; b.dataset.t = t; if (t === 'flow') b.className = 'sub'; b.innerHTML = (c ? `<i style="background:${c}"></i>` : '') + nom; b.onclick = () => { stopTour(); fn(k); }; chips.appendChild(b); }
-function flyTo(pos, target, dur = 1.5) { fly = { t0: performance.now(), dur: dur * 1000, p0: camera.position.clone(), p1: pos, q0: controls.target.clone(), q1: target }; }
-const HOME = { get target() { return new THREE.Vector3(2, 0, 6); }, get pos() { const k = Math.max(1, 1.8 / camera.aspect); return new THREE.Vector3(2 - 10 * k, 80 * k, 6 + 108 * k); } };
+function selectFlow(id) { if (!id) return setCat(flowCat); const f = FLOWS.find(x => x.id === id); if (!flowCat || !f.cats.includes(flowCat)) flowCat = f.cats[0]; flowSel = id; select(null); applyFlow(); buildChips(); showCard(`<span class="tag" style="background:${hex(f.c)}">${f.cats.map(k => CATS[k].nom).join(' et ')}</span>${srcHtml(f.src, f.id + ' · ', liens(f.probs.length))}<p>${esc(f.de)} → ${esc(f.vers)} : ${esc(f.quoi.charAt(0).toLowerCase() + f.quoi.slice(1))}</p>`, true); frameFlows([f]); }
+function setMode(m) { stopTour(); seq = null; mode = m; probOn = false; filter = null; flowSel = null; flowCat = null; select(null); applyFlow(); buildChips(); flyTo(HOME.pos, HOME.target); }
+function buildChips() { chips.innerHTML = ''; if (mode === 'flux') { chip(null, 'Tous', null, setCat, 'cat'); Object.entries(CATS).forEach(([k, v]) => chip(k, v.nom, hex(v.c), setCat, 'cat')); } else { chip(null, 'Tous', null, setTheme, 'theme'); Object.entries(THEMES).forEach(([k, v]) => chip(k, v.nom, v.c, setTheme, 'theme')); } press($('mProb'), mode === 'prob'); press($('mFlux'), mode === 'flux'); applyFilter(); }
+function chip(k, nom, c, fn, t) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k || ''; b.dataset.t = t; b.innerHTML = (c ? `<i style="background:${c}"></i>` : '') + nom; b.onclick = () => { stopTour(); seq = null; fn(k); }; chips.appendChild(b); }
+function hideTip() { tip.style.opacity = 0; }
+function flyTo(pos, target, dur = 1.5) { hideTip(); fly = { t0: performance.now(), dur: (REDUCE ? Math.min(dur, 0.25) : dur) * 1000, p0: camera.position.clone(), p1: pos, q0: controls.target.clone(), q1: target }; }
+const HOME = { get target() { return new THREE.Vector3(2, 0, 6); }, get pos() { const k = Math.max(0.95, 1.7 / camera.aspect); return new THREE.Vector3(2 - 10 * k, 80 * k, 6 + 108 * k); } };
 function select(i) {
-  selected = i;
-  if (i === null) { card.classList.remove('show'); controls.autoRotateSpeed = 0.35; return applyFilter(); }
+  selected = i; hideTip();
+  if (i === null) { card.classList.remove('show'); return applyFilter(); }
   const b = beacons[i], th = THEMES[b.p.theme], dir = camera.position.clone().sub(controls.target).setY(0).normalize();
-  card.innerHTML = `<span class="tag" style="background:${th.c}">${th.nom}</span><span class="type t${b.p.type[0]}">${b.p.type}</span><span class="src">${esc(b.p.src)}</span><p>${esc(b.p.t)}</p>`; card.classList.add('show');
-  flyTo(b.pos.clone().add(dir.multiplyScalar(40)).setY(30), b.pos.clone().setY(1)); controls.autoRotateSpeed = 0.9; applyFilter();
+  showCard(`<span class="tag" style="background:${th.c}">${th.nom}</span><span class="type">${GLYPH[b.p.type]} ${b.p.type}</span>${srcHtml(b.p.src)}<p>${esc(b.p.t)}</p>`, true);
+  flyTo(b.pos.clone().add(dir.multiplyScalar(40)).setY(30), b.pos.clone().setY(1)); applyFilter();
 }
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let down = null;
 function pick(e) { mouse.set(e.clientX / window.innerWidth * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); const hits = ray.intersectObjects(pickables, false).filter(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; }); return hits.find(h => h.object.userData.problem !== undefined) || hits[0] || null; }
-canvas.addEventListener('pointermove', e => { const h = pick(e); if (!h) { tip.style.opacity = 0; canvas.style.cursor = 'grab'; return; } canvas.style.cursor = 'pointer'; const u = h.object.userData; tip.innerHTML = u.problem !== undefined ? `<b style="color:${THEMES[PROBLEMS[u.problem].theme].c}">${THEMES[PROBLEMS[u.problem].theme].nom}</b>${esc(PROBLEMS[u.problem].t)}` : `<b>${esc(u.site.nom)}</b>${esc(u.site.info || '')}`; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 16, window.innerWidth - 330) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; });
-canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; stopTour(); });
-canvas.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const h = pick(e); if (h && h.object.userData.problem !== undefined) select(h.object.userData.problem); else if (h && h.object.userData.flow) { stopTour(); if (mode !== 'flux') { mode = 'flux'; probOn = false; filter = null; flowCat = null; } selectFlow(h.object.userData.flow); } else if (selected !== null) { if (mode === 'flux') flowSel ? selectFlow(flowSel) : setCat(flowCat); else { select(null); flyTo(HOME.pos, HOME.target); } } });
-window.addEventListener('keydown', e => { if (e.key === 'Escape') goHome(); if (e.key.toLowerCase() === 'n') { const v = !siteLabels[0].visible; siteLabels.forEach(l => { l.visible = v; }); } if (e.key === ' ') controls.autoRotate = !controls.autoRotate; });
-let tour = null, tourIdx = -1, tourList = [];
-function goHome() { stopTour(); probOn = false; filter = null; flowSel = null; flowCat = null; applyFlow(); select(null); buildChips(); flyTo(HOME.pos, HOME.target); }
-function stopTour() { if (tour) { clearInterval(tour); tour = null; $('tour').classList.remove('on'); } }
-function stepTour() { tourIdx = (tourIdx + 1) % tourList.length; mode === 'flux' ? selectFlow(tourList[tourIdx]) : select(tourList[tourIdx]); }
-$('tour').onclick = () => { if (tour) return goHome(); tourList = mode === 'flux' ? FLOWS.filter(f => !flowCat || f.cats.includes(flowCat)).map(f => f.id) : (probOn = true, beacons.filter(b => !filter || b.p.theme === filter).map(b => b.i)); tourIdx = -1; $('tour').classList.add('on'); stepTour(); tour = setInterval(stepTour, 6500); };
+// Bulle : jamais pendant un déplacement de caméra, ni pour le problème dont la fiche est déjà ouverte
+canvas.addEventListener('pointermove', e => { const h = fly || e.buttons ? null : pick(e), u = h && h.object.userData; canvas.style.cursor = h ? 'pointer' : 'grab'; if (!h || (u.problem !== undefined && u.problem === selected)) return hideTip(); tip.innerHTML = u.problem !== undefined ? `<b style="color:${THEMES[PROBLEMS[u.problem].theme].c}">${THEMES[PROBLEMS[u.problem].theme].nom}</b>${esc(PROBLEMS[u.problem].t)}` : `<b>${esc(u.site.nom)}</b>${esc(u.site.info || '')}`; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 16, window.innerWidth - 330) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; });
+canvas.addEventListener('pointerleave', hideTip);
+canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; hideTip(); stopTour(); });
+canvas.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const h = pick(e); if (h && h.object.userData.problem !== undefined) { seq = null; select(h.object.userData.problem); } else if (h && h.object.userData.flow) { seq = null; if (mode !== 'flux') { mode = 'flux'; probOn = false; filter = null; flowCat = null; } selectFlow(h.object.userData.flow); } else if (selected !== null) closeCard(); });
+function toggleNames() { const v = !siteLabels[0].visible; siteLabels.forEach(l => { l.visible = v; }); press($('names'), v); }
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const onButton = e.target instanceof Element && e.target.closest('button');
+  if (e.key === 'Escape') { $('keys').hidden = true; $('help').setAttribute('aria-expanded', 'false'); goHome(); }
+  else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && curId() !== null) { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); if (tour) armTour(); }
+  else if (e.key.toLowerCase() === 'n') toggleNames();
+  else if (e.key === ' ' && !onButton) { e.preventDefault(); controls.autoRotate = !controls.autoRotate; }
+});
+// Visite : avance seule ; le bouton met en pause, les flèches de la fiche reculent ou avancent
+function goHome() { stopTour(); seq = null; probOn = false; filter = null; flowSel = null; flowCat = null; applyFlow(); select(null); buildChips(); flyTo(HOME.pos, HOME.target); }
+function tourUi() { press($('tour'), !!tour); $('tour').textContent = tour ? 'Pause' : 'Visite'; }
+function armTour() { clearInterval(tour); tour = setInterval(() => step(1), TOUR_MS); }
+function stopTour() { if (!tour) return; clearInterval(tour); tour = null; tourUi(); const p = card.querySelector('.prog'); if (p) p.remove(); }
+$('tour').onclick = () => {
+  if (tour) return stopTour();
+  armTour(); tourUi();
+  if (curId() !== null) return step(0);
+  if (mode === 'flux') { seq = { t: 'flow', list: FLOWS.filter(f => !flowCat || f.cats.includes(flowCat)).map(f => f.id) }; selectFlow(seq.list[0]); }
+  else { probOn = true; seq = { t: 'prob', list: beacons.filter(b => !filter || b.p.theme === filter).map(b => b.i) }; select(seq.list[0]); }
+};
 $('home').onclick = goHome;
 $('mProb').onclick = () => setMode('prob'); $('mFlux').onclick = () => setMode('flux');
-$('names').onclick = () => { const v = !siteLabels[0].visible; siteLabels.forEach(l => { l.visible = v; }); $('names').classList.toggle('on', v); };
-applyFlow(); buildChips();
+$('names').onclick = toggleNames;
+$('help').onclick = () => { const k = $('keys'); k.hidden = !k.hidden; $('help').setAttribute('aria-expanded', k.hidden ? 'false' : 'true'); };
+function measure() { const top = (card.classList.contains('show') ? card : $('mode')).getBoundingClientRect().top; offTarget = Math.max(0, (window.innerHeight - top - 50) / 2); }
+applyFlow(); buildChips(); measure(); offCur = offTarget; resize();
 flyTo(HOME.pos, HOME.target, 4.2);
 setTimeout(() => document.body.classList.add('ready'), 300);
 
 // ───────────────────────── Boucle ─────────────────────────
-const clock = new THREE.Clock(); let frames = 0, tCheck = 0, tier = 0, klPrev = 0; const LABEL_MAX = 1.45;
+const clock = new THREE.Clock(); let frames = 0, tCheck = 0, tier = 0, distPrev = -1, nFrame = 0;
 setTimeout(() => { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }, 1500);
 const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 (function loop() {
@@ -494,8 +544,11 @@ const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
   controls.update();
   const dist = camera.position.distanceTo(controls.target);
   bloom.strength = 0.26 + 0.46 * THREE.MathUtils.clamp((dist - 45) / 70, 0, 1);
-  const kl = THREE.MathUtils.clamp(dist / 80, 1, LABEL_MAX); if (kl !== klPrev) { klPrev = kl; for (const l of siteLabels) l.scale.copy(l.userData.base ||= l.scale.clone()).multiplyScalar(kl); for (const l of countryLabels) l.scale.copy(l.userData.base ||= l.scale.clone()).multiplyScalar(1 + (kl - 1) * 0.7); }
+  // Noms : les pays grossissent avec la distance ; les sites gardent une taille lisible et n'apparaissent qu'une fois rapproché
+  if (Math.abs(dist - distPrev) > 0.05) { distPrev = dist; const C = THREE.MathUtils.clamp, ks = C(dist / 56, 1, 2.1), op = C((118 - dist) / 14, 0, 1), kc = C(dist / 90, 1, 1.9); for (const l of siteLabels) { l.scale.copy(l.userData.base ||= l.scale.clone()).multiplyScalar(ks); l.material.opacity = op; } for (const l of countryLabels) l.scale.copy(l.userData.base ||= l.scale.clone()).multiplyScalar(kc); }
+  if (++nFrame % 10 === 0) measure();
+  if (Math.abs(offTarget - offCur) > 0.5) { offCur += (offTarget - offCur) * (REDUCE ? 1 : 0.14); camera.setViewOffset(window.innerWidth, window.innerHeight, 0, offCur, window.innerWidth, window.innerHeight); }
   composer.render();
   frames++; if (t > 6 && !document.hidden) { if (!tCheck) { tCheck = t; frames = 0; } else if (t - tCheck > 3) { const fps = frames / (t - tCheck); tCheck = t; frames = 0; if (fps < 28 && tier < 2) { tier++; renderer.setPixelRatio(tier === 1 ? Math.min(window.devicePixelRatio, 1.25) : 1); if (tier === 2) bloom.enabled = false; resize(); } } }
 })();
-window.__city = { beacons, select, scene, camera, controls, FLOWS, CATS, selectFlow, setCat, setMode };
+window.__city = { beacons, select, scene, camera, controls, FLOWS, CATS, selectFlow, setCat, setMode, step, goHome };
