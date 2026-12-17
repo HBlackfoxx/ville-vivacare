@@ -127,7 +127,7 @@ function label(text, { size = 46, color = '#ffffff', scale = 1, bold = true, bg 
   s.scale.set(w / cv.height * 2.2 * scale, 2.2 * scale, 1); s.renderOrder = 10; return s;
 }
 const pickables = [], siteLabels = [], countryLabels = [], tickers = [];
-const site = (obj, nom, info) => { obj.traverse(o => { if (o.isMesh) { o.userData.site = { nom, info }; pickables.push(o); } }); return obj; };
+const site = (obj, nom, info) => { if (!nom) return obj; obj.traverse(o => { if (o.isMesh) { o.userData.site = { nom, info }; pickables.push(o); } }); return obj; };
 
 // ───────────────────────── Mer ─────────────────────────
 const seaGeo = new THREE.PlaneGeometry(380, 380, 96, 96); seaGeo.rotateX(-Math.PI / 2);
@@ -319,7 +319,7 @@ bridge([-9, -16], [7, -16]); bridge([-20, 0], [-20, 11]); bridge([10, -3], [4, 1
 
 // ───────────────────────── Flux : navires, ferries, camion, drone ─────────────────────────
 const curve = pts => new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[2] ?? -0.75, p[1])), false, 'catmullrom', 0.5);
-function routeLine(c, color = 0xffffff, op = 0.28) { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getPoints(120).map(p => p.clone().setY(-0.55))), new THREE.LineDashedMaterial({ color, transparent: true, opacity: op, dashSize: 1.1, gapSize: 0.9 })); l.computeLineDistances(); scene.add(l); }
+function routeLine(c, color = 0xffffff, op = 0.28) { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getPoints(120).map(p => p.clone().setY(-0.55))), new THREE.LineDashedMaterial({ color, transparent: true, opacity: op, dashSize: 1.1, gapSize: 0.9 })); l.computeLineDistances(); scene.add(l); return l; }
 function ship(c, { color = 0xe8eefc, cargo = [0xe8843c, 0x4fa3d1, 0xd95d5d], speed = 0.02, off = 0, s = 1, sablier = false, nom, info, swap = null }) {
   const g = new THREE.Group(); g.scale.setScalar(s);
   const hull = shadow(new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.9, 1.5), M(color))); hull.position.y = 0.45; g.add(hull);
@@ -331,28 +331,69 @@ function ship(c, { color = 0xe8eefc, cargo = [0xe8843c, 0x4fa3d1, 0xd95d5d], spe
   tickers.push(t => { const k = (t * speed + off) % 1, p = c.getPointAt(k), q = c.getPointAt(Math.min(k + 0.01, 1)); g.position.copy(p); g.position.y = -0.85 + Math.sin(t * 1.7 + off * 20) * 0.13; g.rotation.y = -Math.atan2(q.z - p.z, q.x - p.x); g.rotation.z = Math.sin(t * 1.3 + off * 9) * 0.04; const f = Math.min(1, k * 14, (1 - k) * 14); g.scale.setScalar(s * Math.max(0.001, f)); if (swap) boxes.forEach(b => b.material.color.setHex(k > 0.5 ? swap[1] : swap[0])); });
   return g;
 }
+// Registre des flux : F1 à F11 du document de spécification
+const CATS = {
+  mad: { nom: 'Matériel MAD', c: 0x5aa2ff, txt: 'produits de maintien à domicile' },
+  resp: { nom: 'Matériel respiratoire', c: 0x35d49a, txt: 'produits respiratoires' },
+  fin: { nom: 'Financier', c: 0xffd166, txt: 'achats et chiffre d’affaires' },
+  info: { nom: 'Information', c: 0xb388ff, txt: 'entre services approvisionnement' },
+  pers: { nom: 'Personnes', c: 0xf78fb3, txt: 'échanges de personnel' },
+};
+const C_MIXTE = 0xe8ecff;
+const FLOWS = [];
+function flow(id, nom, de, vers, quoi, src, cats, c = CATS[cats[0]].c) { const f = { id, nom, de, vers, quoi, src, c, cats, lines: [], movers: [], curves: [], pulses: [] }; FLOWS.push(f); return f; }
+function inFlow(f, c, line, mover) {
+  f.curves.push(c);
+  if (line) { line.userData.op = line.material.opacity; line.material.color.set(f.c); f.lines.push(line); }
+  if (mover) { mover.traverse(o => { o.userData.flow = f.id; }); f.movers.push(mover); }
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(c, 80, 0.14, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(f.c).multiplyScalar(0.5), fog: false })); tube.position.y = 0.3; tube.visible = false; scene.add(tube); f.pulses.push(tube);
+  for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10), glow(f.c, 1.1)); p.visible = false; scene.add(p); f.pulses.push(p); tickers.push(t => { if (!p.visible) return; p.position.copy(c.getPointAt((t * 0.16 + i / 4) % 1)); p.position.y += 0.3; }); }
+}
+function arc(a, b, h) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = A.clone().lerp(B, 0.5); m.y = h; return new THREE.QuadraticBezierCurve3(A, m, B); }
+function arcLine(c, color, op) { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getPoints(50)), new THREE.LineDashedMaterial({ color, transparent: true, opacity: op, dashSize: 0.7, gapSize: 0.6 })); l.computeLineDistances(); scene.add(l); return l; }
+function parcel(c, color, speed, off, coin = false) { const g = new THREE.Group(), m = new THREE.Mesh(coin ? new THREE.CylinderGeometry(0.5, 0.5, 0.14, 16).rotateX(Math.PI / 2) : new THREE.BoxGeometry(0.55, 0.55, 0.55), glow(color, 1.7)); g.add(m); scene.add(g); tickers.push(t => { m.position.copy(c.getPointAt((t * speed + off) % 1)); m.rotation.y = t * (coin ? 3.5 : 2); }); return g; }
+const C_MAD = CATS.mad.c, C_RESP = CATS.resp.c, C_FIN = CATS.fin.c, C_INFO = CATS.info.c, C_PERS = CATS.pers.c;
 const rFr = curve([[52, 32], [36, 42], [14, 40], [3, 35.5]]), rDe = curve([[58, 21], [64, -14], [52, -34], [36, -31.5]]), rUk = curve([[66, 21], [72, -24], [40, -42], [0, -40], [-11, -30.5]]);
-[rFr, rDe, rUk].forEach(r => routeLine(r, 0x74b9ff, 0.4));
-ship(rFr, { speed: 0.018, off: 0.1, sablier: true, nom: 'Commande de VivaCare France', info: 'Chaque entité commande séparément en Asie' });
-ship(rDe, { speed: 0.016, off: 0.45, sablier: true, nom: 'Commande de VivaCare Germany', info: 'Chaque entité commande séparément en Asie' });
-ship(rUk, { speed: 0.013, off: 0.75, sablier: true, nom: 'Commande de VivaCare UK', info: 'Chaque entité commande séparément en Asie' });
-const rUs = curve([[-56, 12], [-46, 38], [-10, 45], [20, 43], [28, 22], [23.6, 12]]); routeLine(rUs, 0x35d49a, 0.4);
-ship(rUs, { speed: 0.014, off: 0.3, cargo: [0x9fe1cb, 0x9fe1cb, 0x9fe1cb], nom: 'Produits respiratoires', info: 'Fabriqués aux États-Unis, livrés à Maastricht puis répartis en Europe' });
-const rFerry = curve([[-36, 1], [-34, 6], [-30, 11], [-24, 16]]); routeLine(rFerry, 0xffd166, 0.5);
-ship(rFerry, { speed: 0.05, off: 0, s: 0.62, cargo: [0xff8a3d, 0xff8a3d, 0xff8a3d], swap: [0xff8a3d, 0x35d49a], nom: 'Lits médicalisés, du Royaume-Uni vers la France', info: 'Le code du produit change en passant d’une société à l’autre' });
-const rRo = curve([[47, -9], [45, -37], [10, -37], [-17, -30.5]]); routeLine(rRo, 0xffd166, 0.35);
-ship(rRo, { speed: 0.017, off: 0.6, s: 0.62, cargo: [0x9b7bff, 0x9b7bff, 0x9b7bff], nom: 'Élévateurs de bain, de la Roumanie vers le Royaume-Uni', info: 'Vendus par bon de commande, comme à un client extérieur' });
+const asie = (id, pays, r, o) => { const f = flow(id, 'Asie → ' + pays, 'Asie', pays, 'Produits de négoce, commandés par l’entité', 'Cas, R28', ['mad']); inFlow(f, r, routeLine(r, C_MAD, 0.4), ship(r, Object.assign({ sablier: true, info: 'Chaque entité commande séparément en Asie' }, o))); };
+asie('F1', 'Royaume-Uni', rUk, { speed: 0.013, off: 0.75, nom: 'Commande de VivaCare UK' });
+asie('F2', 'Allemagne', rDe, { speed: 0.016, off: 0.45, nom: 'Commande de VivaCare Germany' });
+asie('F3', 'France', rFr, { speed: 0.018, off: 0.1, nom: 'Commande de VivaCare France' });
+const rUs = curve([[-56, 12], [-46, 38], [-10, 45], [20, 43], [28, 22], [23.6, 12]]);
+inFlow(flow('F4', 'États-Unis → Maastricht', 'États-Unis', 'Maastricht', 'Produits respiratoires', 'R25', ['resp']), rUs, routeLine(rUs, C_RESP, 0.4), ship(rUs, { speed: 0.014, off: 0.3, cargo: [0x9fe1cb, 0x9fe1cb, 0x9fe1cb], nom: 'Produits respiratoires', info: 'Fabriqués aux États-Unis, livrés à Maastricht puis répartis en Europe' }));
+{ const f = flow('F5', 'Maastricht → Europe', 'Maastricht', 'Pays d’Europe', 'Produits respiratoires, « dispatchés en Europe »', 'R25', ['resp']);
+  [[-11, 0.6, -5], [17, 0.6, -5.5], [3, 0.6, 13.5]].forEach((b, i) => { const c = arc([19, 2.6, 10], b, 9); inFlow(f, c, arcLine(c, C_RESP, 0.35), parcel(c, C_RESP, 0.1, i / 3)); }); }
+{ const f = flow('F6', '? → Sheffield', 'Origine non précisée', 'Sheffield', 'Petit stock respiratoire pour le marché britannique', 'R26', ['resp']);
+  const c = arc([-32, 1.5, -37], [-24, 2.6, -4.5], 12), g = parcel(c, C_RESP, 0.08, 0.2), q = label('?', { size: 70, color: '#7df0c4', scale: 1.2 }); q.position.set(-32, 3.4, -37); g.add(q); inFlow(f, c, arcLine(c, C_RESP, 0.35), g); }
+const rFerry = curve([[-36, 1], [-34, 6], [-30, 11], [-24, 16]]);
+inFlow(flow('F8', 'Lits : Royaume-Uni → France', 'Royaume-Uni', 'France', 'Lits médicalisés, par bon de commande', 'R08', ['mad']), rFerry, routeLine(rFerry, C_MAD, 0.5), ship(rFerry, { speed: 0.05, off: 0, s: 0.62, cargo: [0xff8a3d, 0xff8a3d, 0xff8a3d], swap: [0xff8a3d, 0x35d49a], nom: 'Lits médicalisés, du Royaume-Uni vers la France', info: 'Le code du produit change en passant d’une société à l’autre' }));
+const rRo = curve([[47, -9], [45, -37], [10, -37], [-17, -30.5]]);
+inFlow(flow('F9', 'Élévateurs : Bucarest → Royaume-Uni', 'Bucarest', 'Royaume-Uni', 'Élévateurs de bain, par bon de commande', 'R08', ['mad']), rRo, routeLine(rRo, C_MAD, 0.35), ship(rRo, { speed: 0.017, off: 0.6, s: 0.62, cargo: [0x9b7bff, 0x9b7bff, 0x9b7bff], nom: 'Élévateurs de bain, de la Roumanie vers le Royaume-Uni', info: 'Vendus par bon de commande, comme à un client extérieur' }));
+// F17 : composants des produits respiratoires, des fournisseurs asiatiques vers VivaCare USA (cas)
+const rAsUs = curve([[56, 38], [30, 50], [-30, 50], [-60, 30], [-63, 14]]);
+inFlow(flow('F17', 'Composants : Asie → États-Unis', 'Asie', 'États-Unis', 'Composants des produits respiratoires, fabriqués par VivaCare USA', 'Cas', ['resp']), rAsUs, routeLine(rAsUs, C_RESP, 0.35), ship(rAsUs, { speed: 0.012, off: 0.2, cargo: [0x9fe1cb, 0x9fe1cb, 0x9fe1cb], nom: 'Composants respiratoires', info: 'Achetés surtout chez des fournisseurs asiatiques, pour les produits fabriqués par VivaCare USA' }));
+const MAIRIES = [[-26, -14, 10, 8], [21, -15, 9, 7.5], [-9, 21, 9, 6]];
+{ const f = flow('F11', 'Entité → clients nationaux', 'Chaque entité', 'Ses clients nationaux', 'Produits et SAV', 'R15', ['mad', 'resp'], C_MIXTE);
+  MAIRIES.forEach(([cx, cz, dx, dz], n) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz], i) => { const c = arc([cx, 4, cz], [cx + sx * dx, 1, cz + sz * dz], 8); inFlow(f, c, arcLine(c, C_MIXTE, 0.16), parcel(c, C_MIXTE, 0.14, (i + n) / 4)); })); }
+// Flux financiers : l'argent va de l'acheteur au vendeur, en pièces dorées dans les airs
+{ const c = arc([-9, 4, 21], [-26, 4, -14], 17); inFlow(flow('F12', 'France → Royaume-Uni', 'France', 'Royaume-Uni', 'Achat de lits médicalisés, par bon de commande', 'R08', ['fin']), c, arcLine(c, C_FIN, 0.3), parcel(c, C_FIN, 0.11, 0, true)); }
+{ const c = arc([-26, 4, -14], [52, 2.5, 2], 26); inFlow(flow('F13', 'Royaume-Uni → Roumanie', 'Royaume-Uni', 'Roumanie', 'Achat d’élévateurs de bain, par bon de commande', 'R08', ['fin']), c, arcLine(c, C_FIN, 0.3), parcel(c, C_FIN, 0.08, 0.4, true)); }
+{ const f = flow('F14', 'Entités → fournisseurs en Asie', 'Chaque entité', 'Fournisseurs en Asie', 'Achats de produits de négoce, commandés séparément', 'Cas, R28', ['fin']);
+  MAIRIES.forEach(([cx, cz], n) => { const c = arc([cx, 4, cz], [63, 1.5, 31], 30 - n * 4); inFlow(f, c, arcLine(c, C_FIN, 0.3), parcel(c, C_FIN, 0.07, n / 3, true)); }); }
+{ const f = flow('F15', 'Clients nationaux → entités', 'Clients nationaux', 'Chaque entité', 'Chiffre d’affaires : Royaume-Uni 130 000 k$, Allemagne 90 000 k$, France 40 000 k$', 'Annexe 3', ['fin']);
+  MAIRIES.forEach(([cx, cz, dx, dz], n) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz], i) => { const c = arc([cx + sx * dx, 1, cz + sz * dz], [cx, 4, cz], 4.5); inFlow(f, c, arcLine(c, C_FIN, 0.14), parcel(c, C_FIN, 0.14, (i + n) / 4 + 0.5, true)); })); }
 // Bouée de frontière : là où le code change
 { const b = new THREE.Group(); b.position.set(-30, -0.6, 9.5); b.add(shadow(new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.6, 8), M(0xd8433b)))); const l = new THREE.Mesh(new THREE.SphereGeometry(0.22), glow(0xffd166, 3)); l.position.y = 1; b.add(l); scene.add(b); tickers.push(t => { b.position.y = -0.55 + Math.sin(t * 1.9) * 0.12; l.visible = Math.sin(t * 5) > 0; }); const cd = label('code UK → code FR', { size: 32, scale: 0.6, color: '#ffd166', bg: 'rgba(12,16,38,.7)' }); cd.position.set(-30, 3.2, 9.5); scene.add(cd); siteLabels.push(cd); }
 // Camion Bucarest → Munich
-{ const c = new THREE.CatmullRomCurve3([[50, -1], [44, -3], [40, -4], [37, -6], [33, -8]].map(p => new THREE.Vector3(p[0], 0.3, p[1]))); const tr = new THREE.Group(); tr.add(box(1.5, 0.8, 0.8, M(0x9b7bff), -0.2, 0, 0)); tr.add(box(0.55, 0.6, 0.75, M(0xf6f4ef), 0.85, 0, 0)); tr.traverse(o => { o.castShadow = false; }); scene.add(tr); site(tr, 'Camion Bucarest → Munich', 'Équipements fabriqués en Roumanie, assemblés à Munich'); tickers.push(t => { const k = (t * 0.07) % 1, p = c.getPointAt(k), q = c.getPointAt(Math.min(k + 0.02, 1)); tr.position.copy(p); tr.rotation.y = -Math.atan2(q.z - p.z, q.x - p.x); }); }
+{ const c = new THREE.CatmullRomCurve3([[50, -1], [44, -3], [40, -4], [37, -6], [33, -8]].map(p => new THREE.Vector3(p[0], 0.3, p[1]))); const tr = new THREE.Group(); tr.add(box(1.5, 0.8, 0.8, M(0x9b7bff), -0.2, 0, 0)); tr.add(box(0.55, 0.6, 0.75, M(0xf6f4ef), 0.85, 0, 0)); tr.traverse(o => { o.castShadow = false; }); scene.add(tr); site(tr, 'Camion Bucarest → Munich', 'Équipements fabriqués en Roumanie, assemblés à Munich'); tickers.push(t => { const k = (t * 0.07) % 1, p = c.getPointAt(k), q = c.getPointAt(Math.min(k + 0.02, 1)); tr.position.copy(p); tr.rotation.y = -Math.atan2(q.z - p.z, q.x - p.x); }); inFlow(flow('F7', 'Bucarest → Munich', 'Bucarest', 'Munich', 'Équipements pour l’assemblage', 'Cas', ['mad']), c, arcLine(c, C_MAD, 0.35), tr); }
 // Le drone de la finance : une seule personne pour les trois entités
-{ const d = new THREE.Group(); d.add(new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10), glow(0xb388ff, 2.4))); const rot = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.05, 6, 24), glow(0xffffff, 1.8)); rot.rotation.x = Math.PI / 2; d.add(rot); scene.add(d); site(d, 'Finance', 'La seule fonction mutualisée entre les entités');
-  const c = new THREE.CatmullRomCurve3([[-26, 12, -14], [21, 13, -15], [-9, 11, 21]].map(p => new THREE.Vector3(...p)), true); const trail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getPoints(160)), new THREE.LineBasicMaterial({ color: 0xb388ff, transparent: true, opacity: 0.35 })); scene.add(trail);
-  tickers.push(t => { d.position.copy(c.getPointAt((t * 0.03) % 1)); rot.rotation.z = t * 6; }); const l = label('Finance', { size: 32, scale: 0.6, color: '#d9c7ff' }); d.add(l); l.position.y = 1.5; }
+{ const d = new THREE.Group(); d.add(new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10), glow(C_PERS, 2.4))); const rot = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.05, 6, 24), glow(0xffffff, 1.8)); rot.rotation.x = Math.PI / 2; d.add(rot); scene.add(d); site(d, 'Finance', 'La seule fonction mutualisée : une personne pour les trois entités');
+  const c = new THREE.CatmullRomCurve3([[-26, 12, -14], [21, 13, -15], [-9, 11, 21]].map(p => new THREE.Vector3(...p)), true); const trail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getPoints(160)), new THREE.LineBasicMaterial({ color: C_PERS, transparent: true, opacity: 0.35 })); scene.add(trail);
+  inFlow(flow('F16', 'Finance : une personne pour les trois', 'La finance', 'Les trois entités', 'Une personne pour les trois ; rarement, le SAV respiratoire répare pour un autre pays', 'R10', ['pers']), c, trail, d);
+  tickers.push(t => { d.position.copy(c.getPointAt((t * 0.03) % 1)); rot.rotation.z = t * 6; }); const l = label('Finance', { size: 32, scale: 0.6, color: '#ffd0e0' }); d.add(l); l.position.y = 1.5; }
 // Les antennes de l'approvisionnement : le seul lien, imparfait
-{ const pts = [[-11, 3, -27], [34, 3, -28], [4, 3, 31.5]].map(p => new THREE.Vector3(...p)); pts.forEach(p => { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 3, 6), M(0xdfe6f5)); a.position.set(p.x, 1.5, p.z); scene.add(a); const tip = new THREE.Mesh(new THREE.SphereGeometry(0.2), glow(0x7bdff2, 2.8)); tip.position.copy(p); scene.add(tip); });
-  [[0, 1], [1, 2], [2, 0]].forEach(([i, j], n) => { const mid = pts[i].clone().lerp(pts[j], 0.5); mid.y = 16; const c = new THREE.QuadraticBezierCurve3(pts[i], mid, pts[j]); const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getPoints(60)), new THREE.LineDashedMaterial({ color: 0x7bdff2, transparent: true, opacity: 0.3, dashSize: 0.8, gapSize: 0.8 })); l.computeLineDistances(); scene.add(l); const dot = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), glow(0x7bdff2, 3)); scene.add(dot); tickers.push(t => { const k = (t * 0.12 + n / 3) % 1; dot.position.copy(c.getPoint(k)); const lost = Math.floor(t * 0.12 + n / 3) % 3 === n; dot.visible = !(lost && k > 0.55); }); }); }
+{ const pts = [[-11, 3, -27], [34, 3, -28], [4, 3, 31.5]].map(p => new THREE.Vector3(...p)); pts.forEach(p => { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 3, 6), M(0xdfe6f5)); a.position.set(p.x, 1.5, p.z); scene.add(a); const tip = new THREE.Mesh(new THREE.SphereGeometry(0.2), glow(C_INFO, 2.8)); tip.position.copy(p); scene.add(tip); });
+  const f10 = flow('F10', 'Information entre approvisionneurs', 'Service approvisionnement de chaque entité', 'Les deux autres', 'Information', 'Cas, R14', ['info']);
+  [[0, 1], [1, 2], [2, 0]].forEach(([i, j], n) => { const mid = pts[i].clone().lerp(pts[j], 0.5); mid.y = 16; const c = new THREE.QuadraticBezierCurve3(pts[i], mid, pts[j]); const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getPoints(60)), new THREE.LineDashedMaterial({ color: C_INFO, transparent: true, opacity: 0.3, dashSize: 0.8, gapSize: 0.8 })); l.computeLineDistances(); scene.add(l); const dot = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), glow(C_INFO, 3)), dg = new THREE.Group(); dg.add(dot); scene.add(dg); inFlow(f10, c, l, dg); tickers.push(t => { const k = (t * 0.12 + n / 3) % 1; dot.position.copy(c.getPoint(k)); const lost = Math.floor(t * 0.12 + n / 3) % 3 === n; dot.visible = !(lost && k > 0.55); }); }); }
 // La zone de tempête sur la route d'Asie : coûts instables
 { const st = new THREE.Group(); st.position.set(60, 0, -6); for (let i = 0; i < 5; i++) { const cl = new THREE.Mesh(new THREE.SphereGeometry(2.2 + (i % 2), 7, 5), new THREE.MeshStandardMaterial({ color: 0x3a3f66, transparent: true, opacity: 0.8, flatShading: true })); cl.position.set((i - 2) * 2.4, 9 + (i % 2) * 0.8, (i % 3 - 1) * 1.6); st.add(cl); }
   const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.18, 5.5, 0.18), glow(0xfff3a0, 4)); bolt.position.set(0, 5.4, 0); bolt.rotation.z = 0.25; st.add(bolt); tickers.push(t => { bolt.visible = (Math.sin(t * 2.1) > 0.93) || (Math.sin(t * 3.7 + 1) > 0.97); st.position.x = 60 + Math.sin(t * 0.2) * 2; }); scene.add(st); siteName('Coûts de transport instables', 60, 14.5, -6); }
@@ -381,11 +422,19 @@ window.addEventListener('resize', resize); resize();
 
 // ───────────────────────── Interface ─────────────────────────
 const $ = id => document.getElementById(id), tip = $('tip'), card = $('card'), chips = $('chips');
-let filter = null, selected = null, fly = null;
+let filter = null, selected = null, fly = null, mode = 'prob', flowSel = null, flowCat = null;
+FLOWS.sort((a, b) => +a.id.slice(1) - +b.id.slice(1));
+const hex = c => '#' + new THREE.Color(c).getHexString();
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-function applyFilter() { beacons.forEach(b => { const on = !filter || b.p.theme === filter; b.g.visible = on; b.g.scale.setScalar(filter && selected === null ? 1.7 : 1); const sel = selected === null || selected === b.i; b.beam.material.opacity = sel ? (selected === b.i ? 0.9 : 0.4) : 0.08; b.orb.scale.setScalar(selected === b.i ? 1.9 : 1); }); countryLabels.forEach(l => { l.material.opacity = selected === null ? 1 : 0.18; }); [...chips.children].forEach(c => c.classList.toggle('on', (c.dataset.k || null) === filter)); $('count').textContent = (filter ? beacons.filter(b => b.p.theme === filter).length : beacons.length) + ' problèmes'; }
-function chip(k, nom, c) { const b = document.createElement('button'); b.dataset.k = k || ''; b.innerHTML = (c ? `<i style="background:${c}"></i>` : '') + nom; b.onclick = () => { stopTour(); filter = k; select(null); applyFilter(); flyTo(HOME.pos, HOME.target); }; chips.appendChild(b); }
-chip(null, 'Tous', null); Object.entries(THEMES).forEach(([k, v]) => chip(k, v.nom, v.c));
+function applyFilter() { beacons.forEach(b => { const on = mode === 'prob' && (!filter || b.p.theme === filter); b.g.visible = on; b.g.scale.setScalar(filter && selected === null ? 1.7 : 1); const sel = selected === null || selected === b.i; b.beam.material.opacity = sel ? (selected === b.i ? 0.9 : 0.4) : 0.08; b.orb.scale.setScalar(selected === b.i ? 1.9 : 1); }); countryLabels.forEach(l => { l.material.opacity = selected === null ? 1 : 0.18; }); [...chips.children].forEach(c => { const k = c.dataset.k || null, t = c.dataset.t; c.classList.toggle('on', t === 'cat' ? k === flowCat : t === 'flow' ? k === flowSel : t === 'theme' && k === filter); }); const nCat = flowCat ? FLOWS.filter(f => f.cats.includes(flowCat)).length : 0; $('count').textContent = mode === 'flux' ? (flowSel ? '1 flux sur ' + FLOWS.length : flowCat ? nCat + ' flux sur ' + FLOWS.length : FLOWS.length + ' flux') : (filter ? beacons.filter(b => b.p.theme === filter).length : beacons.length) + ' problèmes'; }
+function applyFlow() { FLOWS.forEach(f => { const inCat = !flowCat || f.cats.includes(flowCat), on = flowSel ? flowSel === f.id : inCat, hi = flowSel ? flowSel === f.id : !!flowCat && inCat; f.lines.forEach(l => { l.material.opacity = hi ? 1 : on ? (mode === 'flux' ? Math.min(1, l.userData.op * 2.4) : l.userData.op) : 0.03; l.material.color.set(f.c); }); f.movers.forEach(m => { m.visible = on; }); f.pulses.forEach(p => { p.visible = hi; }); }); }
+function frameFlows(list) { const b = new THREE.Box3(); list.forEach(f => f.curves.forEach(c => c.getPoints(24).forEach(p => b.expandByPoint(p)))); const ctr = b.getCenter(new THREE.Vector3()).setY(0), sz = b.getSize(new THREE.Vector3()), r = Math.max(sz.x, sz.z * 1.5, 20), k = Math.max(1, 1.8 / camera.aspect); const tg = ctr.clone(); tg.z += r * 0.22 + 4; flyTo(new THREE.Vector3(tg.x - r * 0.08 * k, (r * 0.78 + 16) * k, tg.z + (r * 0.95 + 16) * k), tg); }
+function setCat(k) { flowCat = k; flowSel = null; select(null); applyFlow(); buildChips(); if (!k) return flyTo(HOME.pos, HOME.target); const list = FLOWS.filter(f => f.cats.includes(k)), ct = CATS[k]; card.innerHTML = `<span class="tag" style="background:${hex(ct.c)}">${ct.nom}</span><p>${list.length} flux : ${esc(ct.txt)}</p>`; card.classList.add('show'); frameFlows(list); }
+function setTheme(k) { filter = k; select(null); applyFilter(); flyTo(HOME.pos, HOME.target); }
+function selectFlow(id) { if (!id) return setCat(flowCat); const f = FLOWS.find(x => x.id === id); if (!flowCat || !f.cats.includes(flowCat)) flowCat = f.cats[0]; flowSel = id; select(null); applyFlow(); buildChips(); card.innerHTML = `<span class="tag" style="background:${hex(f.c)}">${f.cats.map(k => CATS[k].nom).join(' et ')}</span><span class="src">${f.id} · ${esc(f.src)}</span><p>${esc(f.de)} → ${esc(f.vers)} : ${esc(f.quoi.charAt(0).toLowerCase() + f.quoi.slice(1))}</p>`; card.classList.add('show'); frameFlows([f]); }
+function setMode(m) { stopTour(); mode = m; filter = null; flowSel = null; flowCat = null; select(null); applyFlow(); buildChips(); flyTo(HOME.pos, HOME.target); }
+function buildChips() { chips.innerHTML = ''; if (mode === 'flux') { chip(null, 'Tous', null, setCat, 'cat'); Object.entries(CATS).forEach(([k, v]) => chip(k, v.nom, hex(v.c), setCat, 'cat')); if (flowCat) { const br = document.createElement('span'); br.className = 'br'; chips.appendChild(br); FLOWS.filter(f => f.cats.includes(flowCat)).forEach(f => chip(f.id, f.nom, hex(f.c), selectFlow, 'flow')); } } else { chip(null, 'Tous', null, setTheme, 'theme'); Object.entries(THEMES).forEach(([k, v]) => chip(k, v.nom, v.c, setTheme, 'theme')); } $('mProb').classList.toggle('on', mode === 'prob'); $('mFlux').classList.toggle('on', mode === 'flux'); applyFilter(); }
+function chip(k, nom, c, fn, t) { const b = document.createElement('button'); b.dataset.k = k || ''; b.dataset.t = t; if (t === 'flow') b.className = 'sub'; b.innerHTML = (c ? `<i style="background:${c}"></i>` : '') + nom; b.onclick = () => { stopTour(); fn(k); }; chips.appendChild(b); }
 function flyTo(pos, target, dur = 1.5) { fly = { t0: performance.now(), dur: dur * 1000, p0: camera.position.clone(), p1: pos, q0: controls.target.clone(), q1: target }; }
 const HOME = { get target() { return new THREE.Vector3(2, 0, 6); }, get pos() { const k = Math.max(1, 1.8 / camera.aspect); return new THREE.Vector3(2 - 10 * k, 80 * k, 6 + 108 * k); } };
 function select(i) {
@@ -399,15 +448,17 @@ const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let down = null;
 function pick(e) { mouse.set(e.clientX / window.innerWidth * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); const hits = ray.intersectObjects(pickables, false).filter(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; }); return hits.find(h => h.object.userData.problem !== undefined) || hits[0] || null; }
 canvas.addEventListener('pointermove', e => { const h = pick(e); if (!h) { tip.style.opacity = 0; canvas.style.cursor = 'grab'; return; } canvas.style.cursor = 'pointer'; const u = h.object.userData; tip.innerHTML = u.problem !== undefined ? `<b style="color:${THEMES[PROBLEMS[u.problem].theme].c}">${THEMES[PROBLEMS[u.problem].theme].nom}</b>${esc(PROBLEMS[u.problem].t)}` : `<b>${esc(u.site.nom)}</b>${esc(u.site.info || '')}`; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 16, window.innerWidth - 330) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; });
 canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; stopTour(); });
-canvas.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const h = pick(e); if (h && h.object.userData.problem !== undefined) select(h.object.userData.problem); else if (selected !== null) { select(null); flyTo(HOME.pos, HOME.target); } });
-window.addEventListener('keydown', e => { if (e.key === 'Escape') { stopTour(); filter = null; select(null); flyTo(HOME.pos, HOME.target); } if (e.key.toLowerCase() === 'n') { const v = !siteLabels[0].visible; siteLabels.forEach(l => { l.visible = v; }); } if (e.key === ' ') controls.autoRotate = !controls.autoRotate; });
-let tour = null, tourIdx = -1;
+canvas.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const h = pick(e); if (h && h.object.userData.problem !== undefined) select(h.object.userData.problem); else if (h && h.object.userData.flow) { stopTour(); if (mode !== 'flux') { mode = 'flux'; filter = null; flowCat = null; } selectFlow(h.object.userData.flow); } else if (selected !== null) { select(null); flyTo(HOME.pos, HOME.target); } });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') goHome(); if (e.key.toLowerCase() === 'n') { const v = !siteLabels[0].visible; siteLabels.forEach(l => { l.visible = v; }); } if (e.key === ' ') controls.autoRotate = !controls.autoRotate; });
+let tour = null, tourIdx = -1, tourList = [];
+function goHome() { stopTour(); filter = null; flowSel = null; flowCat = null; applyFlow(); select(null); buildChips(); flyTo(HOME.pos, HOME.target); }
 function stopTour() { if (tour) { clearInterval(tour); tour = null; $('tour').classList.remove('on'); } }
-function stepTour() { const list = beacons.filter(b => !filter || b.p.theme === filter); tourIdx = (tourIdx + 1) % list.length; select(list[tourIdx].i); }
-$('tour').onclick = () => { if (tour) { stopTour(); select(null); flyTo(HOME.pos, HOME.target); return; } tourIdx = -1; $('tour').classList.add('on'); stepTour(); tour = setInterval(stepTour, 6500); };
-$('home').onclick = () => { stopTour(); filter = null; select(null); flyTo(HOME.pos, HOME.target); };
+function stepTour() { tourIdx = (tourIdx + 1) % tourList.length; mode === 'flux' ? selectFlow(tourList[tourIdx]) : select(tourList[tourIdx]); }
+$('tour').onclick = () => { if (tour) return goHome(); tourList = mode === 'flux' ? FLOWS.filter(f => !flowCat || f.cats.includes(flowCat)).map(f => f.id) : beacons.filter(b => !filter || b.p.theme === filter).map(b => b.i); tourIdx = -1; $('tour').classList.add('on'); stepTour(); tour = setInterval(stepTour, 6500); };
+$('home').onclick = goHome;
+$('mProb').onclick = () => setMode('prob'); $('mFlux').onclick = () => setMode('flux');
 $('names').onclick = () => { const v = !siteLabels[0].visible; siteLabels.forEach(l => { l.visible = v; }); $('names').classList.toggle('on', v); };
-applyFilter();
+applyFlow(); buildChips();
 flyTo(HOME.pos, HOME.target, 4.2);
 setTimeout(() => document.body.classList.add('ready'), 300);
 
@@ -424,4 +475,4 @@ const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
   composer.render();
   frames++; if (t > 6 && !document.hidden) { if (!tCheck) { tCheck = t; frames = 0; } else if (t - tCheck > 3) { const fps = frames / (t - tCheck); tCheck = t; frames = 0; if (fps < 28 && tier < 2) { tier++; renderer.setPixelRatio(tier === 1 ? Math.min(window.devicePixelRatio, 1.25) : 1); if (tier === 2) bloom.enabled = false; resize(); } } }
 })();
-window.__city = { beacons, select, scene, camera, controls };
+window.__city = { beacons, select, scene, camera, controls, FLOWS, CATS, selectFlow, setCat, setMode };
