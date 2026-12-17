@@ -87,7 +87,7 @@ camera.position.set(-30, 210, 260);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI * 0.46; controls.minDistance = 18; controls.maxDistance = 300;
-controls.target.set(0, 0, 2); controls.autoRotate = true; controls.autoRotateSpeed = 0.35;
+controls.target.set(0, 0, 2); controls.autoRotate = false; controls.autoRotateSpeed = 0.35;
 
 // Ciel en dégradé
 const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
@@ -139,7 +139,7 @@ tickers.push(t => { const p = seaGeo.attributes.position; for (let i = 0; i < p.
 
 // ───────────────────────── Îles ─────────────────────────
 function roundedRect(w, d, r) { const s = new THREE.Shape(), x = -w / 2, y = -d / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + d - r); s.quadraticCurveTo(x + w, y + d, x + w - r, y + d); s.lineTo(x + r, y + d); s.quadraticCurveTo(x, y + d, x, y + d - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; }
-function island(cx, cz, w, d, { ground = 0x55678f, accent = 0xffffff, nom = null, roads = true, lz = null, ly = 15 } = {}) {
+function island(cx, cz, w, d, { ground = 0x55678f, accent = 0xffffff, nom = null, roads = true, lz = null, ly = 15, ls = 1.5 } = {}) {
   const g = new THREE.Group(); g.position.set(cx, 0, cz);
   const base = shadow(new THREE.Mesh(new THREE.ExtrudeGeometry(roundedRect(w, d, 3), { depth: 3.2, bevelEnabled: true, bevelSize: 0.5, bevelThickness: 0.5, bevelSegments: 2 }), M(ground)), false, true);
   base.rotation.x = -Math.PI / 2; base.position.y = -3.7; g.add(base);
@@ -155,14 +155,14 @@ function island(cx, cz, w, d, { ground = 0x55678f, accent = 0xffffff, nom = null
   // Liseré lumineux à la couleur de l'ERP
   const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.ExtrudeGeometry(roundedRect(w + 0.2, d + 0.2, 3), { depth: 0.02, bevelEnabled: false })), new THREE.LineBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(1.8) }));
   edge.rotation.x = -Math.PI / 2; edge.position.y = 0.05; g.add(edge);
-  if (nom) { const l = label(nom, { size: 54, scale: 1.5, color: '#ffffff' }); l.position.set(0, ly, lz === null ? -d / 2 + 2 : lz); g.add(l); countryLabels.push(l); }
+  if (nom) { const l = label(nom, { size: 54, scale: ls, color: '#ffffff' }); l.position.set(0, ly, lz === null ? -d / 2 + 2 : lz); g.add(l); countryLabels.push(l); }
   scene.add(g); return g;
 }
 island(-26, -14, 34, 28, { accent: ERP.uk, nom: 'ROYAUME-UNI' });
 island(22, -16, 30, 26, { accent: ERP.de, nom: 'ALLEMAGNE' });
 island(-8, 22, 30, 22, { accent: ERP.fr, nom: 'FRANCE', lz: 12.5, ly: 5 });
 island(49, -1, 18, 15, { accent: ERP.de, nom: 'ROUMANIE', roads: false, ground: 0x46506a });
-island(19, 10, 8, 7, { accent: 0x9fb3c8, nom: null, roads: false, ground: 0x4a5670 });
+island(19, 10, 8, 7, { accent: 0x9fb3c8, nom: 'PAYS-BAS', roads: false, ground: 0x4a5670, lz: 5.4, ly: 1.4, ls: 0.85 });
 island(-62, 6, 13, 13, { accent: ERP.fr, nom: 'ÉTATS-UNIS', roads: false, ground: 0x4a5a80, lz: 8.5, ly: 3 });
 island(62, 30, 20, 16, { accent: 0xffc27a, nom: 'ASIE', roads: false, ground: 0x4d4a5e });
 island(1, 3, 6, 6, { accent: 0xb388ff, roads: false, ground: 0x3a3558 });
@@ -277,11 +277,13 @@ filler(-8, 22, 30, 22, keepFr, 30);
 factory(52, 2, 'Bucarest', 'Usine d’élévateurs de bain · 22 salariés · 10 000 m², surdimensionné', { s: 0.6 });
 { const lot = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 11.5), new THREE.MeshStandardMaterial({ color: 0x59647f, roughness: 1 })); lot.rotation.x = -Math.PI / 2; lot.position.set(49, 0.03, -1); lot.receiveShadow = true; scene.add(lot);
   const lm = new THREE.LineBasicMaterial({ color: 0xaab6d6, transparent: true, opacity: 0.5 }); const pts = []; for (let i = 0; i <= 7; i++) { pts.push(new THREE.Vector3(42 + i * 2, 0.06, -6.6), new THREE.Vector3(42 + i * 2, 0.06, 4.6)); } for (let j = 0; j <= 4; j++) { pts.push(new THREE.Vector3(42, 0.06, -6.6 + j * 2.8), new THREE.Vector3(56, 0.06, -6.6 + j * 2.8)); } scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lm)); }
-// Maastricht : un entrepôt fantôme, tenu par un prestataire
-{ const g = new THREE.Group(); g.position.set(19, 0, 10); const geo = new THREE.BoxGeometry(4.6, 2.4, 3.4);
-  const body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf0c24b, transparent: true, opacity: 0.18, depthWrite: false })); body.position.y = 1.2; g.add(body);
-  const wire = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineDashedMaterial({ color: new THREE.Color(0xf5cd47).multiplyScalar(1.8), dashSize: 0.35, gapSize: 0.25 })); wire.computeLineDistances(); wire.position.y = 1.2; g.add(wire);
-  scene.add(g); site(g, 'Maastricht', 'Entrepôt externalisé pour le respiratoire · aucun salarié du groupe'); siteName('Maastricht', 19, 5, 10); }
+// Maastricht : entrepôt externalisé (annexe 2), en pointillé car tenu par un prestataire, avec le stock respiratoire visible
+{ const g = new THREE.Group(); g.position.set(19, 0, 10); const geo = new THREE.BoxGeometry(4.8, 2.6, 3.6);
+  g.add(box(5.4, 0.14, 4.2, M(0x6c7694), 0, 0, 0));
+  [[-1.3, 0.14, -0.6], [0, 0.14, -0.6], [1.3, 0.14, -0.6], [-0.65, 0.14, 0.6], [0.65, 0.14, 0.6], [-0.65, 1.04, -0.6], [0.65, 1.04, -0.6]].forEach(([x, y, z]) => g.add(box(0.9, 0.9, 0.9, M(0x9fe1cb), x, y, z)));
+  const body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf0c24b, transparent: true, opacity: 0.3, depthWrite: false, roughness: 0.6 })); body.position.y = 1.44; g.add(body);
+  const wire = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineDashedMaterial({ color: new THREE.Color(0xf5cd47).multiplyScalar(2.2), dashSize: 0.35, gapSize: 0.22 })); wire.computeLineDistances(); wire.position.y = 1.44; g.add(wire);
+  scene.add(g); site(g, 'Maastricht', 'Entrepôt externalisé pour les produits respiratoires · aucun salarié du groupe'); siteName('Maastricht · externalisé', 19, 5.2, 10); }
 // États-Unis : la maison mère et son réservoir de trésorerie
 tower(-63, 5, 20, 'VivaCare USA', 'Maison mère : fabrique les produits respiratoires pour tout le groupe', 4.2);
 { const g = new THREE.Group(); g.position.set(-58, 0, 10);
