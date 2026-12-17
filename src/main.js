@@ -354,7 +354,7 @@ function arcLine(c, color, op) { const l = new THREE.Line(new THREE.BufferGeomet
 function parcel(c, color, speed, off, coin = false) { const g = new THREE.Group(), m = new THREE.Mesh(coin ? new THREE.CylinderGeometry(0.5, 0.5, 0.14, 16).rotateX(Math.PI / 2) : new THREE.BoxGeometry(0.55, 0.55, 0.55), glow(color, 1.7)); g.add(m); scene.add(g); tickers.push(t => { m.position.copy(c.getPointAt((t * speed + off) % 1)); m.rotation.y = t * (coin ? 3.5 : 2); }); return g; }
 const C_MAD = CATS.mad.c, C_RESP = CATS.resp.c, C_FIN = CATS.fin.c, C_INFO = CATS.info.c, C_PERS = CATS.pers.c;
 const rFr = curve([[52, 32], [36, 42], [14, 40], [3, 35.5]]), rDe = curve([[58, 21], [64, -14], [52, -34], [36, -31.5]]), rUk = curve([[66, 21], [72, -24], [40, -42], [0, -40], [-11, -30.5]]);
-const asie = (id, pays, r, o) => { const f = flow(id, 'Asie → ' + pays, 'Asie', pays, 'Produits de négoce, commandés par l’entité', 'Cas, R28', ['mad']); inFlow(f, r, routeLine(r, C_MAD, 0.4), ship(r, Object.assign({ sablier: true, info: 'Chaque entité commande séparément en Asie' }, o))); };
+const asie = (id, pays, r, o) => { const f = flow(id, 'Asie → ' + pays, 'Asie', pays, 'Produits de négoce, commandés par l’entité', 'Cas, R13, R28', ['mad']); inFlow(f, r, routeLine(r, C_MAD, 0.4), ship(r, Object.assign({ sablier: true, info: 'Chaque entité commande séparément en Asie' }, o))); };
 asie('F1', 'Royaume-Uni', rUk, { speed: 0.013, off: 0.75, nom: 'Commande de VivaCare UK' });
 asie('F2', 'Allemagne', rDe, { speed: 0.016, off: 0.45, nom: 'Commande de VivaCare Germany' });
 asie('F3', 'France', rFr, { speed: 0.018, off: 0.1, nom: 'Commande de VivaCare France' });
@@ -365,7 +365,7 @@ inFlow(flow('F4', 'États-Unis → Maastricht', 'États-Unis', 'Maastricht', 'Pr
 { const f = flow('F6', '? → Sheffield', 'Origine non précisée', 'Sheffield', 'Petit stock respiratoire pour le marché britannique', 'R26', ['resp']);
   const c = arc([-32, 1.5, -37], [-24, 2.6, -4.5], 12), g = parcel(c, C_RESP, 0.08, 0.2), q = label('?', { size: 70, color: '#7df0c4', scale: 1.2 }); q.position.set(-32, 3.4, -37); g.add(q); inFlow(f, c, arcLine(c, C_RESP, 0.35), g); }
 const rFerry = curve([[-36, 1], [-34, 6], [-30, 11], [-24, 16]]);
-inFlow(flow('F8', 'Lits : Royaume-Uni → France', 'Royaume-Uni', 'France', 'Lits médicalisés, par bon de commande', 'R08', ['mad']), rFerry, routeLine(rFerry, C_MAD, 0.5), ship(rFerry, { speed: 0.05, off: 0, s: 0.62, cargo: [0xff8a3d, 0xff8a3d, 0xff8a3d], swap: [0xff8a3d, 0x35d49a], nom: 'Lits médicalisés, du Royaume-Uni vers la France', info: 'Le code du produit change en passant d’une société à l’autre' }));
+inFlow(flow('F8', 'Lits : Royaume-Uni → France', 'Royaume-Uni', 'France', 'Lits médicalisés, par bon de commande', 'R08, R09', ['mad']), rFerry, routeLine(rFerry, C_MAD, 0.5), ship(rFerry, { speed: 0.05, off: 0, s: 0.62, cargo: [0xff8a3d, 0xff8a3d, 0xff8a3d], swap: [0xff8a3d, 0x35d49a], nom: 'Lits médicalisés, du Royaume-Uni vers la France', info: 'Le code du produit change en passant d’une société à l’autre' }));
 const rRo = curve([[47, -9], [45, -37], [10, -37], [-17, -30.5]]);
 inFlow(flow('F9', 'Élévateurs : Bucarest → Royaume-Uni', 'Bucarest', 'Royaume-Uni', 'Élévateurs de bain, par bon de commande', 'R08', ['mad']), rRo, routeLine(rRo, C_MAD, 0.35), ship(rRo, { speed: 0.017, off: 0.6, s: 0.62, cargo: [0x9b7bff, 0x9b7bff, 0x9b7bff], nom: 'Élévateurs de bain, de la Roumanie vers le Royaume-Uni', info: 'Vendus par bon de commande, comme à un client extérieur' }));
 // F17 : composants des produits respiratoires, des fournisseurs asiatiques vers VivaCare USA (cas)
@@ -409,7 +409,7 @@ PROBLEMS.forEach((p, i) => {
   const dotc = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(THEMES[p.theme].c).multiplyScalar(2.2), fog: false })); dotc.position.y = 13.2; g.add(dotc);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(2), transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; g.add(ring);
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 15, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.y = 7.5; hit.userData.problem = i; g.add(hit); pickables.push(hit);
-  scene.add(g); beacons.push({ g, beam, orb, ring, p, i, pos: new THREE.Vector3(x, 0, z) });
+  scene.add(g); beacons.push({ g, beam, orb, ring, dot: dotc, p, i, pos: new THREE.Vector3(x, 0, z) });
 });
 tickers.push(t => beacons.forEach((b, k) => { b.orb.rotation.y = t * 1.4 + k; b.orb.position.y = 12 + Math.sin(t * 2 + k) * 0.35; const s = 1 + ((t * 0.7 + k * 0.37) % 1) * 2.2; b.ring.scale.setScalar(s); b.ring.material.opacity = 0.8 * (1 - ((t * 0.7 + k * 0.37) % 1)); }));
 
@@ -422,17 +422,35 @@ window.addEventListener('resize', resize); resize();
 
 // ───────────────────────── Interface ─────────────────────────
 const $ = id => document.getElementById(id), tip = $('tip'), card = $('card'), chips = $('chips');
-let filter = null, selected = null, fly = null, mode = 'prob', flowSel = null, flowCat = null;
+let filter = null, selected = null, fly = null, mode = 'prob', flowSel = null, flowCat = null, probOn = false, linked = new Set();
 FLOWS.sort((a, b) => +a.id.slice(1) - +b.id.slice(1));
+// Lien flux ↔ problèmes : uniquement par source commune (même note du DAF ou même annexe)
+const refs = s => s.toLowerCase().match(/r\d+|annexe \d+/g) || [];
+FLOWS.forEach(f => { const r = refs(f.src); f.probs = beacons.filter(b => refs(b.p.src).some(x => r.includes(x))).map(b => b.i); });
+const plur = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
+const liens = n => n ? ' · ' + plur(n, 'problème') + (n > 1 ? ' liés' : ' lié') : '';
 const hex = c => '#' + new THREE.Color(c).getHexString();
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-function applyFilter() { beacons.forEach(b => { const on = mode === 'prob' && (!filter || b.p.theme === filter); b.g.visible = on; b.g.scale.setScalar(filter && selected === null ? 1.7 : 1); const sel = selected === null || selected === b.i; b.beam.material.opacity = sel ? (selected === b.i ? 0.9 : 0.4) : 0.08; b.orb.scale.setScalar(selected === b.i ? 1.9 : 1); }); countryLabels.forEach(l => { l.material.opacity = selected === null ? 1 : 0.18; }); [...chips.children].forEach(c => { const k = c.dataset.k || null, t = c.dataset.t; c.classList.toggle('on', t === 'cat' ? k === flowCat : t === 'flow' ? k === flowSel : t === 'theme' && k === filter); }); const nCat = flowCat ? FLOWS.filter(f => f.cats.includes(flowCat)).length : 0; $('count').textContent = mode === 'flux' ? (flowSel ? '1 flux sur ' + FLOWS.length : flowCat ? nCat + ' flux sur ' + FLOWS.length : FLOWS.length + ' flux') : (filter ? beacons.filter(b => b.p.theme === filter).length : beacons.length) + ' problèmes'; }
-function applyFlow() { FLOWS.forEach(f => { const inCat = !flowCat || f.cats.includes(flowCat), on = flowSel ? flowSel === f.id : inCat, hi = flowSel ? flowSel === f.id : !!flowCat && inCat; f.lines.forEach(l => { l.material.opacity = hi ? 1 : on ? (mode === 'flux' ? Math.min(1, l.userData.op * 2.4) : l.userData.op) : 0.03; l.material.color.set(f.c); }); f.movers.forEach(m => { m.visible = on; }); f.pulses.forEach(p => { p.visible = hi; }); }); }
-function frameFlows(list) { const b = new THREE.Box3(); list.forEach(f => f.curves.forEach(c => c.getPoints(24).forEach(p => b.expandByPoint(p)))); const ctr = b.getCenter(new THREE.Vector3()).setY(0), sz = b.getSize(new THREE.Vector3()), r = Math.max(sz.x, sz.z * 1.5, 20), k = Math.max(1, 1.8 / camera.aspect); const tg = ctr.clone(); tg.z += r * 0.22 + 4; flyTo(new THREE.Vector3(tg.x - r * 0.08 * k, (r * 0.78 + 16) * k, tg.z + (r * 0.95 + 16) * k), tg); }
-function setCat(k) { flowCat = k; flowSel = null; select(null); applyFlow(); buildChips(); if (!k) return flyTo(HOME.pos, HOME.target); const list = FLOWS.filter(f => f.cats.includes(k)), ct = CATS[k]; card.innerHTML = `<span class="tag" style="background:${hex(ct.c)}">${ct.nom}</span><p>${list.length} flux : ${esc(ct.txt)}</p>`; card.classList.add('show'); frameFlows(list); }
-function setTheme(k) { filter = k; select(null); applyFilter(); flyTo(HOME.pos, HOME.target); }
-function selectFlow(id) { if (!id) return setCat(flowCat); const f = FLOWS.find(x => x.id === id); if (!flowCat || !f.cats.includes(flowCat)) flowCat = f.cats[0]; flowSel = id; select(null); applyFlow(); buildChips(); card.innerHTML = `<span class="tag" style="background:${hex(f.c)}">${f.cats.map(k => CATS[k].nom).join(' et ')}</span><span class="src">${f.id} · ${esc(f.src)}</span><p>${esc(f.de)} → ${esc(f.vers)} : ${esc(f.quoi.charAt(0).toLowerCase() + f.quoi.slice(1))}</p>`; card.classList.add('show'); frameFlows([f]); }
-function setMode(m) { stopTour(); mode = m; filter = null; flowSel = null; flowCat = null; select(null); applyFlow(); buildChips(); flyTo(HOME.pos, HOME.target); }
+function applyFilter() {
+  let shown = 0;
+  beacons.forEach(b => {
+    const on = mode === 'prob' ? probOn && (!filter || b.p.theme === filter) : linked.has(b.i), sel = selected === b.i, dim = selected !== null && !sel;
+    b.g.visible = on; if (on) shown++;
+    b.g.scale.setScalar(selected === null && (filter || mode === 'flux') ? 1.7 : 1);
+    b.beam.material.opacity = sel ? 0.9 : dim ? 0.08 : 0.4; b.orb.visible = !dim; b.ring.visible = !dim; b.dot.scale.setScalar(dim ? 0.6 : 1); b.orb.scale.setScalar(sel ? 1.9 : 1);
+  });
+  document.body.classList.toggle('beams', shown > 0);
+  countryLabels.forEach(l => { l.material.opacity = selected === null ? 1 : 0; });
+  [...chips.children].forEach(c => { const k = c.dataset.k || null, t = c.dataset.t; c.classList.toggle('on', t === 'cat' ? k === flowCat : t === 'flow' ? k === flowSel : t === 'theme' && probOn && k === filter); });
+  const nCat = flowCat ? FLOWS.filter(f => f.cats.includes(flowCat)).length : 0;
+  $('count').textContent = mode === 'flux' ? (flowSel ? '1 flux sur ' + FLOWS.length : flowCat ? nCat + ' flux sur ' + FLOWS.length : FLOWS.length + ' flux · choisissez une catégorie') : probOn ? plur(shown, 'problème') : beacons.length + ' problèmes · choisissez un thème';
+}
+function applyFlow() { linked = new Set((mode !== 'flux' ? [] : flowSel ? FLOWS.filter(f => f.id === flowSel) : flowCat ? FLOWS.filter(f => f.cats.includes(flowCat)) : []).flatMap(f => f.probs)); FLOWS.forEach(f => { const inCat = !flowCat || f.cats.includes(flowCat), on = flowSel ? flowSel === f.id : inCat, hi = flowSel ? flowSel === f.id : !!flowCat && inCat; f.lines.forEach(l => { l.material.opacity = hi ? 1 : on ? (mode === 'flux' ? Math.min(1, l.userData.op * 2.4) : l.userData.op) : 0.03; l.material.color.set(f.c); }); f.movers.forEach(m => { m.visible = on; }); f.pulses.forEach(p => { p.visible = hi; }); }); }
+function frameFlows(list) { const b = new THREE.Box3(); list.forEach(f => { f.curves.forEach(c => c.getPoints(24).forEach(p => b.expandByPoint(p))); f.probs.forEach(i => b.expandByPoint(beacons[i].pos)); }); const ctr = b.getCenter(new THREE.Vector3()).setY(0), sz = b.getSize(new THREE.Vector3()), r = Math.max(sz.x, sz.z * 1.5, 20), k = Math.max(1, 1.8 / camera.aspect); const tg = ctr.clone(); tg.z += r * 0.22 + 4; flyTo(new THREE.Vector3(tg.x - r * 0.08 * k, (r * 0.78 + 16) * k, tg.z + (r * 0.95 + 16) * k), tg); }
+function setCat(k) { flowCat = k; flowSel = null; select(null); applyFlow(); buildChips(); if (!k) return flyTo(HOME.pos, HOME.target); const list = FLOWS.filter(f => f.cats.includes(k)), ct = CATS[k]; card.innerHTML = `<span class="tag" style="background:${hex(ct.c)}">${ct.nom}</span><span class="src">${list.length} flux${liens(linked.size)}</span><p>${esc(ct.txt.charAt(0).toUpperCase() + ct.txt.slice(1))}</p>`; card.classList.add('show'); frameFlows(list); }
+function setTheme(k) { probOn = true; filter = k; select(null); applyFilter(); flyTo(HOME.pos, HOME.target); }
+function selectFlow(id) { if (!id) return setCat(flowCat); const f = FLOWS.find(x => x.id === id); if (!flowCat || !f.cats.includes(flowCat)) flowCat = f.cats[0]; flowSel = id; select(null); applyFlow(); buildChips(); card.innerHTML = `<span class="tag" style="background:${hex(f.c)}">${f.cats.map(k => CATS[k].nom).join(' et ')}</span><span class="src">${f.id} · ${esc(f.src)}${liens(f.probs.length)}</span><p>${esc(f.de)} → ${esc(f.vers)} : ${esc(f.quoi.charAt(0).toLowerCase() + f.quoi.slice(1))}</p>`; card.classList.add('show'); frameFlows([f]); }
+function setMode(m) { stopTour(); mode = m; probOn = false; filter = null; flowSel = null; flowCat = null; select(null); applyFlow(); buildChips(); flyTo(HOME.pos, HOME.target); }
 function buildChips() { chips.innerHTML = ''; if (mode === 'flux') { chip(null, 'Tous', null, setCat, 'cat'); Object.entries(CATS).forEach(([k, v]) => chip(k, v.nom, hex(v.c), setCat, 'cat')); if (flowCat) { const br = document.createElement('span'); br.className = 'br'; chips.appendChild(br); FLOWS.filter(f => f.cats.includes(flowCat)).forEach(f => chip(f.id, f.nom, hex(f.c), selectFlow, 'flow')); } } else { chip(null, 'Tous', null, setTheme, 'theme'); Object.entries(THEMES).forEach(([k, v]) => chip(k, v.nom, v.c, setTheme, 'theme')); } $('mProb').classList.toggle('on', mode === 'prob'); $('mFlux').classList.toggle('on', mode === 'flux'); applyFilter(); }
 function chip(k, nom, c, fn, t) { const b = document.createElement('button'); b.dataset.k = k || ''; b.dataset.t = t; if (t === 'flow') b.className = 'sub'; b.innerHTML = (c ? `<i style="background:${c}"></i>` : '') + nom; b.onclick = () => { stopTour(); fn(k); }; chips.appendChild(b); }
 function flyTo(pos, target, dur = 1.5) { fly = { t0: performance.now(), dur: dur * 1000, p0: camera.position.clone(), p1: pos, q0: controls.target.clone(), q1: target }; }
@@ -448,13 +466,13 @@ const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let down = null;
 function pick(e) { mouse.set(e.clientX / window.innerWidth * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera); const hits = ray.intersectObjects(pickables, false).filter(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; }); return hits.find(h => h.object.userData.problem !== undefined) || hits[0] || null; }
 canvas.addEventListener('pointermove', e => { const h = pick(e); if (!h) { tip.style.opacity = 0; canvas.style.cursor = 'grab'; return; } canvas.style.cursor = 'pointer'; const u = h.object.userData; tip.innerHTML = u.problem !== undefined ? `<b style="color:${THEMES[PROBLEMS[u.problem].theme].c}">${THEMES[PROBLEMS[u.problem].theme].nom}</b>${esc(PROBLEMS[u.problem].t)}` : `<b>${esc(u.site.nom)}</b>${esc(u.site.info || '')}`; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 16, window.innerWidth - 330) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; });
 canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; stopTour(); });
-canvas.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const h = pick(e); if (h && h.object.userData.problem !== undefined) select(h.object.userData.problem); else if (h && h.object.userData.flow) { stopTour(); if (mode !== 'flux') { mode = 'flux'; filter = null; flowCat = null; } selectFlow(h.object.userData.flow); } else if (selected !== null) { select(null); flyTo(HOME.pos, HOME.target); } });
+canvas.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const h = pick(e); if (h && h.object.userData.problem !== undefined) select(h.object.userData.problem); else if (h && h.object.userData.flow) { stopTour(); if (mode !== 'flux') { mode = 'flux'; probOn = false; filter = null; flowCat = null; } selectFlow(h.object.userData.flow); } else if (selected !== null) { if (mode === 'flux') flowSel ? selectFlow(flowSel) : setCat(flowCat); else { select(null); flyTo(HOME.pos, HOME.target); } } });
 window.addEventListener('keydown', e => { if (e.key === 'Escape') goHome(); if (e.key.toLowerCase() === 'n') { const v = !siteLabels[0].visible; siteLabels.forEach(l => { l.visible = v; }); } if (e.key === ' ') controls.autoRotate = !controls.autoRotate; });
 let tour = null, tourIdx = -1, tourList = [];
-function goHome() { stopTour(); filter = null; flowSel = null; flowCat = null; applyFlow(); select(null); buildChips(); flyTo(HOME.pos, HOME.target); }
+function goHome() { stopTour(); probOn = false; filter = null; flowSel = null; flowCat = null; applyFlow(); select(null); buildChips(); flyTo(HOME.pos, HOME.target); }
 function stopTour() { if (tour) { clearInterval(tour); tour = null; $('tour').classList.remove('on'); } }
 function stepTour() { tourIdx = (tourIdx + 1) % tourList.length; mode === 'flux' ? selectFlow(tourList[tourIdx]) : select(tourList[tourIdx]); }
-$('tour').onclick = () => { if (tour) return goHome(); tourList = mode === 'flux' ? FLOWS.filter(f => !flowCat || f.cats.includes(flowCat)).map(f => f.id) : beacons.filter(b => !filter || b.p.theme === filter).map(b => b.i); tourIdx = -1; $('tour').classList.add('on'); stepTour(); tour = setInterval(stepTour, 6500); };
+$('tour').onclick = () => { if (tour) return goHome(); tourList = mode === 'flux' ? FLOWS.filter(f => !flowCat || f.cats.includes(flowCat)).map(f => f.id) : (probOn = true, beacons.filter(b => !filter || b.p.theme === filter).map(b => b.i)); tourIdx = -1; $('tour').classList.add('on'); stepTour(); tour = setInterval(stepTour, 6500); };
 $('home').onclick = goHome;
 $('mProb').onclick = () => setMode('prob'); $('mFlux').onclick = () => setMode('flux');
 $('names').onclick = () => { const v = !siteLabels[0].visible; siteLabels.forEach(l => { l.visible = v; }); $('names').classList.toggle('on', v); };
@@ -463,7 +481,7 @@ flyTo(HOME.pos, HOME.target, 4.2);
 setTimeout(() => document.body.classList.add('ready'), 300);
 
 // ───────────────────────── Boucle ─────────────────────────
-const clock = new THREE.Clock(); let frames = 0, tCheck = 0, tier = 0;
+const clock = new THREE.Clock(); let frames = 0, tCheck = 0, tier = 0, klPrev = 0; const LABEL_MAX = 1.45;
 setTimeout(() => { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }, 1500);
 const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 (function loop() {
@@ -472,6 +490,9 @@ const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
   for (const f of tickers) f(t);
   if (fly) { const k = Math.min(1, (performance.now() - fly.t0) / fly.dur), e = ease(k); camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.q0, fly.q1, e); if (k >= 1) fly = null; }
   controls.update();
+  const dist = camera.position.distanceTo(controls.target);
+  bloom.strength = 0.26 + 0.46 * THREE.MathUtils.clamp((dist - 45) / 70, 0, 1);
+  const kl = THREE.MathUtils.clamp(dist / 80, 1, LABEL_MAX); if (kl !== klPrev) { klPrev = kl; for (const l of siteLabels) l.scale.copy(l.userData.base ||= l.scale.clone()).multiplyScalar(kl); for (const l of countryLabels) l.scale.copy(l.userData.base ||= l.scale.clone()).multiplyScalar(1 + (kl - 1) * 0.7); }
   composer.render();
   frames++; if (t > 6 && !document.hidden) { if (!tCheck) { tCheck = t; frames = 0; } else if (t - tCheck > 3) { const fps = frames / (t - tCheck); tCheck = t; frames = 0; if (fps < 28 && tier < 2) { tier++; renderer.setPixelRatio(tier === 1 ? Math.min(window.devicePixelRatio, 1.25) : 1); if (tier === 2) bloom.enabled = false; resize(); } } }
 })();

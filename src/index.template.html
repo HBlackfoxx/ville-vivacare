@@ -15,9 +15,12 @@
   #brand { position: fixed; top: 18px; left: 22px; font-size: 15px; font-weight: 600; letter-spacing: .02em; opacity: .9; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
   #brand span { font-weight: 400; opacity: .7; }
   #top { position: fixed; top: 14px; right: 18px; display: flex; gap: 8px; align-items: center; }
-  #legend { display: flex; gap: 14px; font-size: 12.5px; margin-right: 8px; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  #foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 20px; font-size: clamp(12px, .85vw, 15px); text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  #legend { display: none; gap: 14px; }
+  body.beams #legend { display: flex; }
+  @media (max-width: 720px) { #brand span { display: none; } }
   #legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; }
-  button { font: inherit; color: #fff; background: rgba(14,18,44,.55); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background .2s, border-color .2s; }
+  button { font: inherit; color: #fff; background: rgba(14,18,44,.55); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 7px 14px; font-size: clamp(13px, .9vw, 16px); cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background .2s, border-color .2s; }
   button:hover { background: rgba(40,48,96,.75); }
   button.on { background: rgba(255,255,255,.92); color: #141a3a; border-color: transparent; }
   button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -28,16 +31,16 @@
   #mode button:last-child { border-radius: 0 999px 999px 0; border-left: 0; }
   #chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; padding: 0 12px; pointer-events: auto; }
   #chips .br { flex-basis: 100%; height: 0; }
-  #chips button.sub { font-size: 12px; padding: 5px 12px; }
+  #chips button.sub { font-size: clamp(12px, .82vw, 15px); padding: 5px 12px; }
   #chips i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; }
-  #count { font-size: 12px; opacity: .7; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  #count { opacity: .75; }
   #card { max-width: min(640px, 88vw); background: rgba(12,16,40,.82); border: 1px solid rgba(255,255,255,.16); border-radius: 16px; padding: 14px 20px 16px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); opacity: 0; transform: translateY(12px); transition: opacity .35s, transform .35s; pointer-events: none; }
   #card.show { opacity: 1; transform: none; }
   #card p { margin: 10px 0 0; font-size: clamp(17px, 1.7vw, 23px); line-height: 1.35; font-weight: 500; }
   .tag { display: inline-block; font-size: 12px; font-weight: 700; color: #141a3a; border-radius: 999px; padding: 3px 10px; }
   .type { display: inline-block; font-size: 12px; border-radius: 999px; padding: 2px 10px; margin-left: 8px; border: 1px solid currentColor; }
   .tA { color: #ff8a70; } .tP { color: #ffd166; } .tN { color: #b4c2cc; }
-  .src { font-size: 12px; opacity: .65; margin-left: 10px; }
+  .src { font-size: clamp(12px, .85vw, 15px); opacity: .7; margin-left: 10px; }
   #tip { position: fixed; max-width: 300px; background: rgba(12,16,40,.9); border: 1px solid rgba(255,255,255,.16); border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.35; pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 4; }
   #tip b { display: block; font-size: 12px; margin-bottom: 2px; }
 </style>
@@ -48,7 +51,6 @@
 <div id="veil"><h1>VivaCare Europe<small>Une ville, trois quartiers qui ne se parlent pas</small></h1></div>
 <div id="brand">VivaCare Europe <span>· la ville des problèmes</span></div>
 <div id="top">
-  <div id="legend"><span><i style="background:#ff5a3c"></i>Avéré</span><span><i style="background:#ffc233"></i>Potentiel</span><span><i style="background:#8fa3ad"></i>Non retenu</span></div>
   <button id="tour" type="button">Visite</button>
   <button id="names" class="on" type="button">Noms</button>
   <button id="home" type="button">Vue d’ensemble</button>
@@ -57,7 +59,7 @@
   <div id="card" aria-live="polite"></div>
   <div id="mode" role="group" aria-label="Ce que montrent les filtres"><button id="mProb" type="button" class="on">Problèmes</button><button id="mFlux" type="button">Les flux</button></div>
   <div id="chips"></div>
-  <div id="count"></div>
+  <div id="foot"><div id="legend"><span><i style="background:#ff5a3c"></i>Avéré</span><span><i style="background:#ffc233"></i>Potentiel</span><span><i style="background:#8fa3ad"></i>Non retenu</span></div><div id="count"></div></div>
 </div>
 <div id="tip"></div>
 <script>/*__BUNDLE__*/</script>
